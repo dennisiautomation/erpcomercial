@@ -11290,3 +11290,29 @@ Pedido do Dennis: "revise todo o processo e os testes e refaça" → 5 pontos ac
 - **Primeiro uso real esperado:** a devolução da entrada 12 da DK (R$ 8.479,80), registrada em 24/11 sem nota, ganha a nota pelo botão
   "Emitir nota de devolução" do cartão dela.
 - **Fase 2 (não pedida ainda):** devolução de CLIENTE com NF-e de entrada 1202/2202 referenciando a NFC-e/NF-e de venda.
+
+
+---
+
+## NF-e de venda para cliente com inscrição estadual: rejeição 685 (30/11/2026) — branch `nfe-tributos-contribuinte-30nov`, NÃO está em produção
+
+**O que aconteceu:** DK, venda 453613 (R$ 1.700,00, cliente PJ de Teresina **com IE**), nota 264 recusada pela SEFAZ:
+"Rejeição 685: Total do Valor Aproximado dos Tributos difere do somatório dos itens". Não tem relação com a subida da nota de
+devolução do mesmo dia: o trecho é antigo e a DK nunca tinha emitido NF-e para contribuinte (as 8 NF-e de venda guardadas são
+todas `indFinal 1`).
+
+**Causa:** `NFeService::buildPayload` mandava sempre `valor_total_tributos` no total (25% do valor, o percentual de reserva do
+`FiscalPayloadBuilder::valorTotalTributos`). Na venda a **consumidor final** a Focus calcula o valor de cada item pela tabela do
+IBPT e refaz o total (por isso os XMLs autorizados trazem ~36%, não 25%). Para **contribuinte** (`consumidor_final` 0) a Focus
+não põe o valor nos itens — o total ia sozinho e a SEFAZ compara com a soma dos itens (zero).
+
+**Correção:** o total só vai quando `consumidor_final` é 1. A NFC-e não muda (é sempre consumidor final).
+
+**Validação**
+- `NFeServiceTest` +2 testes: contribuinte não manda o total / consumidor final segue mandando. Na `main`: 1 ❌ (o do
+  contribuinte); na branch: 9 ✅.
+- Homologação da Focus com a venda 453613 de verdade (montada pelo código de produção, token de homologação, nada gravado):
+  **A — como está hoje:** 685, a mesma recusa; **B — sem o total:** autorizada (homolog. nº 20) e cancelada em seguida.
+- **Armadilha 134. `valor_total_tributos` no total sem valor nos itens = rejeição 685.** Quem preenche os itens é a Focus, e só
+  na venda a consumidor final. Qualquer nota para contribuinte (inclusive a de devolução, que nunca mandou) vai sem esse campo.
+

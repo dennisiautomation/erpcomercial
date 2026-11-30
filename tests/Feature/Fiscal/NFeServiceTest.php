@@ -163,6 +163,45 @@ class NFeServiceTest extends TestCase
         ]);
     }
 
+    /**
+     * DK venda 453613 (30/11/2026): 1ª NF-e para cliente COM inscrição estadual → rejeição 685
+     * "Total do Valor Aproximado dos Tributos difere do somatório dos itens". Para contribuinte a
+     * Focus não calcula o valor dos tributos por item; o total sozinho não pode ir.
+     */
+    public function test_nfe_para_contribuinte_nao_manda_total_de_tributos(): void
+    {
+        Http::fake(['homologacao.focusnfe.com.br/v2/nfe*' => Http::response(['status' => 'processando_autorizacao'], 202)]);
+
+        $venda = $this->createVendaComItens();
+        $venda->cliente->update(['ie' => '195123456', 'cep' => '64000000', 'logradouro' => 'Rua Um', 'numero' => '10',
+            'bairro' => 'Centro', 'cidade' => 'Teresina', 'uf' => 'PI']);
+        $this->service->emitir($venda->fresh()->load(['itens.produto', 'cliente', 'unidade.empresa']), $this->config);
+
+        Http::assertSent(function ($request) {
+            $b = $request->data();
+
+            return str_contains($request->url(), '/v2/nfe?ref=')
+                && $b['consumidor_final'] === '0'
+                && $b['indicador_inscricao_estadual_destinatario'] === '1'
+                && ! array_key_exists('valor_total_tributos', $b);
+        });
+    }
+
+    public function test_nfe_para_consumidor_final_segue_mandando_total_de_tributos(): void
+    {
+        Http::fake(['homologacao.focusnfe.com.br/v2/nfe*' => Http::response(['status' => 'processando_autorizacao'], 202)]);
+
+        $this->service->emitir($this->createVendaComItens(), $this->config);
+
+        Http::assertSent(function ($request) {
+            $b = $request->data();
+
+            return str_contains($request->url(), '/v2/nfe?ref=')
+                && $b['consumidor_final'] === '1'
+                && ($b['valor_total_tributos'] ?? null) === '125.00';
+        });
+    }
+
     public function test_nfe_consulta_updates_status_to_autorizada(): void
     {
         Http::fake([

@@ -454,8 +454,12 @@ class NFeService
         $payload['valor_total'] = number_format((float) $venda->total, 2, '.', '');
 
         // ── valor_total_tributos (IBPT — LC 165/2018) ────────────────────
+        // Só na venda a consumidor final: é nela que a Focus calcula o valor de cada item pela
+        // tabela do IBPT (e refaz o total). Para contribuinte (indFinal 0) a Focus não põe o valor
+        // nos itens, e o total sozinho é recusado pela SEFAZ — rejeição 685 "Total do Valor
+        // Aproximado dos Tributos difere do somatório dos itens" (DK venda 453613, 30/11/2026).
         $valorTributos = $builder->valorTotalTributos($itens);
-        if ($valorTributos > 0) {
+        if ($valorTributos > 0 && (string) $payload['consumidor_final'] === '1') {
             $payload['valor_total_tributos'] = number_format($valorTributos, 2, '.', '');
         }
 
