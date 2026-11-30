@@ -11149,7 +11149,7 @@ de outra empresa são descartados ao gravar; excluir a categoria não mexe em pr
 
 ---
 
-## NF-e de devolução de compra ao fornecedor (30/11/2026) — branch `nota-devolucao-compra-30nov`, NÃO está em produção
+## NF-e de devolução de compra ao fornecedor (30/11/2026) — branch `nota-devolucao-compra-30nov`, EM PRODUÇÃO desde 30/11 14:03 BRT
 
 **Pedido do Dennis (30/11):** "precisamos incluir a função de emitir a nota de devolução… ver a api da focus e parâmetros de
 cfop" → plano aprovado ("Sim, faça a fase 1"). Revoga a decisão de 24/11 (devolução de compra só no estoque, sem nota).
@@ -11244,11 +11244,32 @@ Pedido do Dennis: "revise todo o processo e os testes e refaça" → 5 pontos ac
 - **131. Comparar centavos com `> 0.01` em ponto flutuante falha**: `0.65 - 0.64` dá `0.010000000000000009`. Usar folga (`FOLGA_SEFAZ = 0.0105`).
 - **132. `Cache::lock` nos testes funciona com `CACHE_STORE=array`**; para simular a outra aba basta segurar a mesma chave antes do POST.
 
+### Deploy — EM PRODUÇÃO 30/11/2026 14:03 BRT (ordem do Dennis: "ao finalizar sobe para produção")
+- Antes: os 10 arquivos alterados do contêiner conferidos por md5 = `main` (`5d2a2cd`); os 3 novos não existiam. Backup em
+  `/home/ubuntu/erp-backups/pre-nota-devolucao-20261130/` (`arquivos/`, `lista.txt`, `novos.txt`, `md5-antes.txt`,
+  `routes-v7.php` = o cache de rotas antigo, `erp_comercial-20261130.sql.gz` = 115 tabelas) + foto
+  `erp-com-app:pre-nota-devolucao-20261130` (`docker commit`).
+- `git archive HEAD <13 arquivos> | tar -x` no contêiner (commit `8ef620c`) → md5 dos 13 conferido → `chown www-data` → `php -l`
+  → `migrate --force` (`2026_11_30_100000`, lote 72) → `route:cache` e `view:cache` como `www-data` → `php -l` nas 319 views
+  e no cache de rotas (0 erro) → `kill -USR2 32` → **`queue:restart`** (os 2 `queue:work` guardam o código antigo na memória e
+  a consulta da nota pendente roda neles).
+- Conferido em produção, só leitura (sessão em memória, nada gravado, nada enviado à Focus): **20 ✅ / 0 ❌** — coluna e migration,
+  rota, prévia da devolução nº 1 da entrada 12 (11 itens, 6202, RIGEL/PR), nota montada e NÃO enviada (R$ 8.479,80, finalidade 4,
+  série 2, ambiente de produção), tela da entrada 12 com "Emitir nota de devolução" e os campos de CFOP, tela de entrada sem
+  devolução com a caixinha, listas e páginas de notas da DK e de outra empresa (5), que não abre a entrada da DK (404).
+  `/login` 200 pela porta local e pelo nginx; nenhum erro novo no `laravel.log`.
+- O endereço público não responde **de dentro do próprio servidor** (o servidor não alcança o próprio IP externo): testar com
+  `curl --resolve erp.ia365.com.br:443:127.0.0.1 https://erp.ia365.com.br/login`.
+- **Rollback:** `migrate:rollback --step=1` (com os arquivos novos no lugar) → extrair `arquivos/` do backup por cima de
+  `/var/www` → apagar os 3 de `novos.txt` → `route:cache` + `view:cache` + USR2 + `queue:restart`.
+- **Nenhuma nota real foi emitida.** A devolução da entrada 12 da DK segue sem nota até alguém clicar em "Emitir NF-e de devolução".
+- **Git:** produção = branch `nota-devolucao-compra-30nov`; a `main` segue em `5d2a2cd` até o Dennis mandar juntar.
+
 ### Situação em 30/11 e próximos passos
 - **Branch `nota-devolucao-compra-30nov` enviada ao GitHub em 30/11** (pedido do Dennis: "alimente o docs.md e suba para o git").
   As correções da revisão (seção acima) foram em um commit seguinte da mesma branch, também enviado em 30/11 ("Sim, commit e GitHub").
-  **Não** foi juntada à `main` nem subiu para a produção: a `main` segue = produção (5d2a2cd). Juntar à `main` só junto com a subida.
-- **Para subir (só com o OK do Dennis):** backup em `/home/ubuntu/erp-backups/pre-nota-devolucao-<data>/` + `docker commit erp-com-app
+  Subiu para a produção em 30/11 14:03 BRT (seção "Deploy" acima); ainda **não** foi juntada à `main` (5d2a2cd).
+- **Como foi planejada a subida (feita em 30/11, ver "Deploy"):** backup em `/home/ubuntu/erp-backups/pre-nota-devolucao-<data>/` + `docker commit erp-com-app
   erp-com-app:pre-nota-devolucao-<data>`; copiar os arquivos do commit com `git archive HEAD <arquivos> | tar -x` para dentro do
   contêiner; conferir md5; `chown www-data`; `migrate --force` (migration `2026_11_30_100000_nfe_entrada_devolucoes_nota`);
   `route:cache` e `view:cache` como www-data + `php -l` nas views compiladas; `kill -USR2 32`; conferir a tela da entrada 12 da DK só lendo.
