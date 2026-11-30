@@ -11213,3 +11213,14 @@ de compra pelo XML guardado (`nfe_entradas.xml_path`). A devolução aponta para
   `NotaDevolucaoCompra::FINS_DEVOLUCAO`); 5949/6949 com finalidade 4 = rejeição 327. Bonificação sai como nota normal referenciando a compra.
 - **129. Numeração da homologação da Focus da DK tinha números antigos (2023)**: as primeiras tentativas dão 539 "duplicidade com diferença
   na chave"; cada tentativa anda um número. Não acontece na produção.
+
+### Situação em 30/11 e próximos passos
+- **Branch `nota-devolucao-compra-30nov` enviada ao GitHub em 30/11** (pedido do Dennis: "alimente o docs.md e suba para o git").
+  **Não** foi juntada à `main` nem subiu para a produção: a `main` segue = produção (5d2a2cd). Juntar à `main` só junto com a subida.
+- **Para subir (só com o OK do Dennis):** backup em `/home/ubuntu/erp-backups/pre-nota-devolucao-<data>/` + `docker commit erp-com-app
+  erp-com-app:pre-nota-devolucao-<data>`; copiar os arquivos do commit com `git archive HEAD <arquivos> | tar -x` para dentro do
+  contêiner; conferir md5; `chown www-data`; `migrate --force` (migration `2026_11_30_100000_nfe_entrada_devolucoes_nota`);
+  `route:cache` e `view:cache` como www-data + `php -l` nas views compiladas; `kill -USR2 32`; conferir a tela da entrada 12 da DK só lendo.
+- **Primeiro uso real esperado:** a devolução da entrada 12 da DK (R$ 8.479,80), registrada em 24/11 sem nota, ganha a nota pelo botão
+  "Emitir nota de devolução" do cartão dela.
+- **Fase 2 (não pedida ainda):** devolução de CLIENTE com NF-e de entrada 1202/2202 referenciando a NFC-e/NF-e de venda.
