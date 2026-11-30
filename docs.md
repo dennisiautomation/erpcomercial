@@ -11326,4 +11326,4 @@ não põe o valor nos itens — o total ia sozinho e a SEFAZ compara com a soma 
   453486 (consumidor final, NF 1457) segue **com**. `/login` 200, nenhum erro novo no log.
 - **A nota 264 (recusada) fica no histórico; a NF-e da venda 453613 sai emitindo de novo pela tela da venda** — quem emite é a DK.
 - **Rollback:** extrair `arquivos/` do backup por cima de `/var/www` → USR2 + `queue:restart`.
-- **Git:** produção = branch `nfe-tributos-contribuinte-30nov` (no GitHub); a `main` segue em `5528974` até o Dennis mandar juntar.
+- **Git:** branch `nfe-tributos-contribuinte-30nov` levada à `main` por avanço rápido e enviada ao GitHub em 30/11 (ordem do Dennis: "Sim, main e GitHub") → `main` = GitHub = produção.
