@@ -11263,7 +11263,7 @@ Pedido do Dennis: "revise todo o processo e os testes e refaça" → 5 pontos ac
 - **Rollback:** `migrate:rollback --step=1` (com os arquivos novos no lugar) → extrair `arquivos/` do backup por cima de
   `/var/www` → apagar os 3 de `novos.txt` → `route:cache` + `view:cache` + USR2 + `queue:restart`.
 - **Nenhuma nota real foi emitida.** A devolução da entrada 12 da DK segue sem nota até alguém clicar em "Emitir NF-e de devolução".
-- **Git:** produção = branch `nota-devolucao-compra-30nov`; a `main` segue em `5d2a2cd` até o Dennis mandar juntar.
+- **Git:** branch `nota-devolucao-compra-30nov` levada à `main` por avanço rápido e enviada ao GitHub em 30/11 (ordem do Dennis: "Sim, main e GitHub") → `main` = GitHub = produção.
 
 ### Vídeo de treinamento (30/11, pedido do Dennis: "cria um vídeo de treinamento de como fazer")
 - Projeto `/home/ubuntu/video-tutorial/erp-nota-devolucao/` (mesma base do vídeo "Devolução de compra ao fornecedor" de 24/11):
@@ -11282,7 +11282,7 @@ Pedido do Dennis: "revise todo o processo e os testes e refaça" → 5 pontos ac
 ### Situação em 30/11 e próximos passos
 - **Branch `nota-devolucao-compra-30nov` enviada ao GitHub em 30/11** (pedido do Dennis: "alimente o docs.md e suba para o git").
   As correções da revisão (seção acima) foram em um commit seguinte da mesma branch, também enviado em 30/11 ("Sim, commit e GitHub").
-  Subiu para a produção em 30/11 14:03 BRT (seção "Deploy" acima); ainda **não** foi juntada à `main` (5d2a2cd).
+  Subiu para a produção em 30/11 14:03 BRT (seção "Deploy" acima) e foi juntada à `main` no mesmo dia: `main` = GitHub = produção.
 - **Como foi planejada a subida (feita em 30/11, ver "Deploy"):** backup em `/home/ubuntu/erp-backups/pre-nota-devolucao-<data>/` + `docker commit erp-com-app
   erp-com-app:pre-nota-devolucao-<data>`; copiar os arquivos do commit com `git archive HEAD <arquivos> | tar -x` para dentro do
   contêiner; conferir md5; `chown www-data`; `migrate --force` (migration `2026_11_30_100000_nfe_entrada_devolucoes_nota`);
