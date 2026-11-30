@@ -237,11 +237,8 @@ class EntradaNFeController extends Controller
         ]);
         $dev = \App\Models\NFeEntradaDevolucao::withoutGlobalScopes()
             ->where('nfe_entrada_id', $entrada->id)->findOrFail($devolucao);
-        if ($viva = $dev->notaViva()) {
-            return back()->with('error', "A devolução nº {$dev->numero} já tem nota "
-                . ($viva->status->value === 'autorizada' ? "autorizada (nº {$viva->numero})." : 'enviada, aguardando a SEFAZ.'));
-        }
 
+        // nota já viva e emissão simultânea são recusadas dentro do serviço (com trava)
         try {
             $nota = app(\App\Services\EntradaNFe\NotaDevolucaoCompra::class)->emitir(
                 $dev,
@@ -255,6 +252,10 @@ class EntradaNFeController extends Controller
         }
 
         $volta = redirect()->to(route('app.entradas-nfe.show', $entrada) . '#nota-dev-' . $dev->id);
+
+        if ($nota->focus_status === \App\Services\EntradaNFe\NotaDevolucaoCompra::SEM_RESPOSTA) {
+            return $volta->with('warning', 'A Focus não confirmou o recebimento da nota de devolução. O sistema está conferindo se ela chegou — a situação aparece aqui em até 2 minutos. Não emita de novo enquanto isso.');
+        }
 
         return match ($nota->status->value) {
             'autorizada' => $volta->with('success', "Nota de devolução autorizada: NF-e nº {$nota->numero}."),
@@ -273,12 +274,7 @@ class EntradaNFeController extends Controller
         ]);
         $dev = \App\Models\NFeEntradaDevolucao::withoutGlobalScopes()
             ->where('nfe_entrada_id', $entrada->id)->findOrFail($devolucao);
-        // Nota de devolução autorizada (ou na SEFAZ) segura o estorno: cancele a nota antes (30/11/2026)
-        if ($viva = $dev->notaViva()) {
-            return back()->with('error', $viva->status->value === 'autorizada'
-                ? "A devolução nº {$dev->numero} tem a NF-e de devolução nº {$viva->numero} autorizada. Cancele a nota antes de estornar (Fiscal → Notas Fiscais)."
-                : "A nota da devolução nº {$dev->numero} ainda está na SEFAZ. Espere a resposta antes de estornar.");
-        }
+        // Nota de devolução autorizada (ou na SEFAZ) segura o estorno — a regra está no serviço (30/11/2026)
         if (! empty($dev->contas_ajustadas) && ! CheckPermission::canUser(auth()->user(), 'financeiro', 'editar')) {
             return back()->with('error', 'Esta devolução abateu contas a pagar. Peça a quem cuida do financeiro (dono ou financeiro) para estornar.');
         }

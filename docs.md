@@ -11170,7 +11170,7 @@ de compra pelo XML guardado (`nfe_entradas.xml_path`). A devolução aponta para
 | Tipo | NF-e de saída (`tipo_documento` 1), `notas_referenciadas` = chave da compra, destinatário = fornecedor do XML (CNPJ, IE → indicador 1/2/9, endereço) |
 | Finalidade | **4 (devolução)** quando todos os CFOPs são de devolução; **1 (normal)** quando nenhum é (bonificação 5949/6949). Misturar os dois na mesma nota é recusado antes de enviar (a SEFAZ rejeita) |
 | CFOP | `cfopDevolucao`: x101–x108/x120/x122 → 5202/6202; ST x401–x405 → 5411/6411; bonificação x910 → 5949/6949 (marcado "confira"); outro → 5949/6949 "confira". 5 = fornecedor da UF da loja, 6 = de fora. A tela deixa trocar (sugestões 202, 201, 411, 556, 553, 949) e recusa CFOP com o dígito de origem errado |
-| Valores | mesmo preço unitário da compra; quantidade devolvida; frete/seguro/outras/desconto **proporcionais**; devolução inteira do item usa os valores exatos do XML |
+| Valores | mesmo preço unitário da compra; quantidade devolvida; frete/seguro/outras/desconto **proporcionais**; devolução inteira do item usa os valores exatos do XML; em várias notas, a que fecha o item leva o resto (ver "Revisão independente e correções") |
 | ICMS | loja do Simples → **CSOSN 900** com o ICMS destacado na compra (BC/alíquota/valor proporcionais; sem destaque vai zerado — 900 exige o grupo); crédito do Simples do fornecedor (CSOSN 101) volta igual. Regime normal → mesmo CST da compra (CSOSN do fornecedor vira CST 90). ST e FCP-ST da compra voltam no grupo de ST |
 | IPI | finalidade 4 → `valor_ipi_devolvido` + `percentual_devolvido` (NT 2016.002), sem grupo de IPI; finalidade 1 → em outras despesas |
 | PIS/COFINS | CST 49 sem valor |
@@ -11183,7 +11183,7 @@ de compra pelo XML guardado (`nfe_entradas.xml_path`). A devolução aponta para
 - Cartão de cada devolução: fornecedor, cada item com CFOP da compra → CFOP da devolução (editável), natureza, observação e
   **"Emitir NF-e de devolução"**. Depois: autorizada (nº, chave, DANFE, XML, abrir a nota) / na SEFAZ (a tela consulta a cada 15 s
   e recarrega) / recusada (motivo + "Emitir a nota de novo"). Vale também para devolução registrada antes (ex.: a da entrada 12 da DK).
-- **Estorno travado** enquanto a nota está autorizada ("cancele antes a NF-e de devolução") ou na SEFAZ. Nota cancelada/recusada não trava.
+- **Estorno travado** enquanto a nota está autorizada ("cancele antes a NF-e de devolução") ou na SEFAZ — inclusive com o envio sem confirmação. Nota cancelada/recusada não trava. A regra está em `DevolucaoCompraService::estornar`.
 - Página da nota fiscal mostra "Devolução nº N da NF-e X — fornecedor", com link de volta.
 - Permissão: rota `entradas-nfe.devolucoes.nota` com `permission:notas_fiscais,criar` + `plano:fiscal` (dono, gerente, caixa, admin).
 - Loja que não emite NF-e: o formulário diz "Esta loja não está emitindo NF-e" e nada da nota aparece.
@@ -11214,8 +11214,39 @@ de compra pelo XML guardado (`nfe_entradas.xml_path`). A devolução aponta para
 - **129. Numeração da homologação da Focus da DK tinha números antigos (2023)**: as primeiras tentativas dão 539 "duplicidade com diferença
   na chave"; cada tentativa anda um número. Não acontece na produção.
 
+### Revisão independente e correções (30/11, depois do envio ao GitHub)
+Pedido do Dennis: "revise todo o processo e os testes e refaça" → 5 pontos achados → "pode corrigir". Tudo na mesma branch.
+
+| # | O que estava errado | Como ficou |
+|---|---|---|
+| 1 | **Envio sem resposta virava "recusada".** Tempo esgotado, erro 5xx ou a resposta à repetição automática do cliente HTTP (422 `pending_operation` / `already_processed`) gravavam a nota como rejeitada, a tela dizia "Corrija e emita de novo" e o estorno ficava livre — a nota podia estar autorizada na SEFAZ e uma segunda sairia | A nota fica **pendente** com `focus_status = envio_sem_resposta` (`NotaDevolucaoCompra::SEM_RESPOSTA`), a tela avisa "conferindo se a nota chegou" e segura emitir de novo/estornar. Quem decide é a consulta pela referência (`NFeService::consultar`, usada pelo job, pela tela a cada 15 s e pelo aviso da Focus): achou → segue o fluxo normal; **404 depois de 90 s** (`ESPERA_SEM_RESPOSTA`) → rejeitada "não chegou à Focus, pode emitir de novo". Só resposta clara de recusa (4xx de validação, `erro_autorizacao`) marca rejeitada na hora |
+| 2 | **Devolução em várias notas não fechava com a compra** (3 parciais das notas da DK: até +R$ 0,05 no total e ±0,07 no ICMS) | A nota que **fecha o item** leva o resto: frete, seguro, outras, desconto, ICMS (BC e valor), ST, FCP, IPI devolvido, `percentual_devolvido` e valor dos produtos = compra − o que as parciais anteriores (não estornadas, `quantidadesAnteriores`) levaram. Valor dos produtos e ICMS só usam o resto quando ficam a no máximo 1 centavo de qtd × preço e BC × alíquota (`FOLGA_SEFAZ`); fora disso vale a conta |
+| 3 | Duas emissões ao mesmo tempo (duas abas/dois usuários) passavam as duas | `Cache::lock('nota-devolucao-compra-{id}', 150)` em `emitir`; a checagem de nota viva foi para dentro da trava (saiu do controller) |
+| 4 | Nota de devolução aparecia como "Consumidor Final" na lista e na página de notas | `NFeEntradaDevolucao::dasNotas()` acha a devolução pela referência `nfedev-{id}-…` (vale para a tentativa recusada também): a lista mostra o fornecedor + "Devolução ao fornecedor"; a página mostra "Fornecedor (destinatário)" e CNPJ |
+| 5 | Texto dizia "dono, gerente ou caixa" (caixa não abre Entradas NF-e) e a trava do estorno morava só no controller | Texto "dono ou gerente"; a trava do estorno com nota autorizada/na SEFAZ foi para `DevolucaoCompraService::estornar` (regra única) |
+
+**Validação desta rodada**
+- `NotaDevolucaoCompraTest`: 17 testes (10 + 7 novos). Os 7 novos no código de 78d2428: **7 ❌**; no código corrigido: **17 ✅**. Com devolução/entrada: 28 ✅. Suíte inteira: 550, só as 2 falhas antigas (`LoginTest` senha/perfil e `PdvTest` fechamento).
+- Conferência com os **13 XMLs reais da DK** numa cópia descartável (teste fora do repositório): devolução total de cada nota = compra ao centavo (total, produtos, frete, ICMS, IPI); em 3 parciais a soma das 3 notas = compra nas 13 (antes: diferença em 9); 391 conferências ✅. A única diferença é da própria compra: a NF 89412 (entrada 12) tem um item CST 00 com alíquota 0 — a devolução sai sem base de ICMS.
+- Views: `view:cache` + `php -l` em 359 compiladas, 0 erro. Migration: aplicar → desfazer → aplicar ✅.
+- **Homologação da Focus refeita** (mesmo esquema: em memória, token de homologação da DK, cada nota cancelada em seguida):
+  | Caso | Resultado |
+  |---|---|
+  | Entradas 1 (parcial c/ IPI), 13 (parcial), 4 (bonificação, finalidade 1) | autorizadas (nº 9, 10, 11) |
+  | **Entrada 12, total, R$ 8.479,80** — a devolução real que está sem nota | **autorizada** (nº 12) |
+  | Entradas 3 (18 itens, frete + IPI) e 6 (IPI), totais | autorizadas (nº 13, 14) |
+  | Entrada 10 (PI, 5202) | 267 com a chave real; **autorizada** (nº 15) com chave da homologação |
+  | Nota de **fechamento** (3ª parcial) das entradas 3, 2 e 7 — 13 itens com produto a 1 centavo de qtd × preço e 18 com ICMS a 1 centavo de BC × alíquota | **autorizadas** (nº 17, 18, 19): a SEFAZ aceita a folga de 1 centavo também no CSOSN 900 |
+  | Sonda da referência repetida | consulta de referência inexistente = **404** `nao_encontrado`; 2º POST com a mesma ref = **422** `pending_operation`; depois de autorizada (e de cancelada) = **422** `already_processed` |
+
+**Armadilhas desta rodada**
+- **130. Na Focus, falta de resposta não é recusa.** `FocusNFeClient` repete o POST sozinho; se o 1º chegou e a resposta se perdeu, o 2º volta 422 `pending_operation`/`already_processed` — isso é "a nota existe", não "foi recusada". Qualquer emissão nova que grave a nota na hora precisa do mesmo cuidado (a NF-e de venda ainda grava rejeitada nesse caso — não mexido nesta rodada).
+- **131. Comparar centavos com `> 0.01` em ponto flutuante falha**: `0.65 - 0.64` dá `0.010000000000000009`. Usar folga (`FOLGA_SEFAZ = 0.0105`).
+- **132. `Cache::lock` nos testes funciona com `CACHE_STORE=array`**; para simular a outra aba basta segurar a mesma chave antes do POST.
+
 ### Situação em 30/11 e próximos passos
 - **Branch `nota-devolucao-compra-30nov` enviada ao GitHub em 30/11** (pedido do Dennis: "alimente o docs.md e suba para o git").
+  As correções da revisão (seção acima) foram em um commit seguinte da mesma branch, também enviado em 30/11 ("Sim, commit e GitHub").
   **Não** foi juntada à `main` nem subiu para a produção: a `main` segue = produção (5d2a2cd). Juntar à `main` só junto com a subida.
 - **Para subir (só com o OK do Dennis):** backup em `/home/ubuntu/erp-backups/pre-nota-devolucao-<data>/` + `docker commit erp-com-app
   erp-com-app:pre-nota-devolucao-<data>`; copiar os arquivos do commit com `git archive HEAD <arquivos> | tar -x` para dentro do

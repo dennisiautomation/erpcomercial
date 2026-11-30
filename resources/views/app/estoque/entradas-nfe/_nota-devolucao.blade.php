@@ -24,7 +24,11 @@
                     <a href="{{ route('app.notas-fiscais.show', $nota) }}">Abrir a nota</a>
                 </span>
             @elseif(in_array($st, ['pendente', 'contingencia'], true))
-                <strong>NF-e de devolução enviada</strong>, aguardando a SEFAZ…
+                @if($nota->focus_status === \App\Services\EntradaNFe\NotaDevolucaoCompra::SEM_RESPOSTA)
+                    <strong>O envio da NF-e de devolução ficou sem confirmação.</strong> O sistema está conferindo se a nota chegou; não emita de novo enquanto isso…
+                @else
+                    <strong>NF-e de devolução enviada</strong>, aguardando a SEFAZ…
+                @endif
                 <a href="{{ url()->current() }}#nota-dev-{{ $dev->id }}" class="ms-1" data-nota-pendente="{{ route('app.notas-fiscais.consultar', $nota) }}">Atualizar</a>
             @elseif($st === 'rejeitada')
                 <strong>NF-e de devolução recusada:</strong> {{ $nota->focus_mensagem }}
@@ -39,7 +43,7 @@
         @if(isset($previa['erro']))
             <div class="text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Nota de devolução: {{ $previa['erro'] }}</div>
         @elseif(! $podeNotas)
-            <div class="text-muted"><i class="bi bi-info-circle me-1"></i>A NF-e de devolução é emitida por quem emite notas (dono, gerente ou caixa).</div>
+            <div class="text-muted"><i class="bi bi-info-circle me-1"></i>A NF-e de devolução é emitida por quem emite notas (dono ou gerente).</div>
         @else
             <button class="btn btn-sm btn-outline-primary mt-1" type="button" data-bs-toggle="collapse"
                     data-bs-target="#notaForm{{ $dev->id }}" aria-expanded="{{ $aberto ? 'true' : 'false' }}" aria-controls="notaForm{{ $dev->id }}">

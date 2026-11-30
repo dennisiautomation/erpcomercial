@@ -160,6 +160,17 @@ class NFeService
                 // Se ainda está processando, mantém status pendente
 
                 $nota->save();
+            } elseif ($response->status() === 404
+                && $nota->focus_status === \App\Services\EntradaNFe\NotaDevolucaoCompra::SEM_RESPOSTA
+                && $nota->status === StatusNotaFiscal::Pendente
+                && $nota->created_at?->lt(now()->subSeconds(\App\Services\EntradaNFe\NotaDevolucaoCompra::ESPERA_SEM_RESPOSTA))) {
+                // Envio que ficou sem resposta (NF-e de devolução de compra, 30/11/2026): a Focus não
+                // conhece a referência → a nota não chegou. Só aqui ela vira recusada e libera emitir de novo.
+                $nota->status = StatusNotaFiscal::Rejeitada;
+                $nota->focus_status = 'nao_recebida';
+                $nota->focus_mensagem = 'A nota não chegou à Focus (falha de comunicação no envio). Nada foi para a SEFAZ: pode emitir de novo.';
+                $nota->save();
+                Log::warning('NFe: envio sem resposta não chegou à Focus', ['ref' => $nota->focus_ref]);
             }
 
             return $nota;

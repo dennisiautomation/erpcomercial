@@ -209,6 +209,12 @@ class DevolucaoCompraService
             if ($devolucao->estornada()) {
                 throw new \InvalidArgumentException("A devolução nº {$devolucao->numero} já foi estornada.");
             }
+            // Nota de devolução autorizada (ou na SEFAZ) segura o estorno: cancele a nota antes (30/11/2026)
+            if ($viva = $devolucao->notaViva()) {
+                throw new \InvalidArgumentException($viva->status->value === 'autorizada'
+                    ? "A devolução nº {$devolucao->numero} tem a NF-e de devolução nº {$viva->numero} autorizada. Cancele a nota antes de estornar (Fiscal → Notas Fiscais)."
+                    : "A nota da devolução nº {$devolucao->numero} ainda está na SEFAZ. Espere a resposta antes de estornar.");
+            }
 
             // 1) Contas: só volta se cada parcela ainda está como a devolução deixou
             $ajustes = (array) $devolucao->contas_ajustadas;

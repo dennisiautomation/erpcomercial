@@ -64,8 +64,12 @@ class NotaFiscalController extends Controller
         $totalAutorizadas = (clone $baseQuery)->where('status', StatusNotaFiscal::Autorizada)->count();
         $totalCanceladas = (clone $baseQuery)->where('status', StatusNotaFiscal::Cancelada)->count();
 
+        // NF-e de devolução de compra não tem cliente: a lista mostra o fornecedor (30/11/2026)
+        $devolucoesCompra = \App\Models\NFeEntradaDevolucao::dasNotas($notasFiscais->items());
+
         return view('app.notas-fiscais.index', compact(
             'notasFiscais',
+            'devolucoesCompra',
             'totalEmitidas',
             'totalAutorizadas',
             'totalCanceladas',
@@ -80,9 +84,8 @@ class NotaFiscalController extends Controller
     {
         $notaFiscal->load(['cliente', 'venda', 'unidade', 'empresa', 'cartasCorrecao.user']);
         // NF-e de devolução de compra (30/11/2026): volta para a entrada da nota de compra
-        $devolucaoCompra = \App\Models\NFeEntradaDevolucao::withoutGlobalScopes()
-            ->where('empresa_id', $notaFiscal->empresa_id)->where('nota_fiscal_id', $notaFiscal->id)
-            ->with('entrada:id,numero,nome_emitente')->first();
+        // (vale para qualquer tentativa da nota, não só a última — a ligação é pela referência)
+        $devolucaoCompra = \App\Models\NFeEntradaDevolucao::dasNotas([$notaFiscal])->first();
 
         return view('app.notas-fiscais.show', compact('notaFiscal', 'devolucaoCompra'));
     }

@@ -216,10 +216,24 @@
             </div>
             <div class="card-body">
                 <div class="row g-3">
+                    @if($devolucaoCompra ?? null)
+                    {{-- NF-e de devolução de compra: o destinatário é o fornecedor (30/11/2026) --}}
+                    <div class="col-12">
+                        <label class="text-muted small d-block">Fornecedor (destinatário)</label>
+                        <span class="fw-semibold">{{ $devolucaoCompra->entrada?->nome_emitente ?? 'Fornecedor' }}</span>
+                    </div>
+                    @if($devolucaoCompra->entrada?->cnpj_emitente)
+                    <div class="col-12">
+                        <label class="text-muted small d-block">CNPJ</label>
+                        <span>{{ $devolucaoCompra->entrada->cnpj_emitente }}</span>
+                    </div>
+                    @endif
+                    @else
                     <div class="col-12">
                         <label class="text-muted small d-block">Cliente</label>
                         <span class="fw-semibold">{{ $notaFiscal->cliente->nome_razao_social ?? 'Consumidor Final' }}</span>
                     </div>
+                    @endif
                     @if($notaFiscal->cliente?->cpf_cnpj)
                     <div class="col-12">
                         <label class="text-muted small d-block">CPF/CNPJ</label>

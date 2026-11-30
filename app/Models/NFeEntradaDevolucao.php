@@ -78,6 +78,36 @@ class NFeEntradaDevolucao extends Model
         return $nota && in_array($nota->status?->value, ['autorizada', 'pendente', 'contingencia'], true) ? $nota : null;
     }
 
+    /**
+     * Devolução de compra de cada nota fiscal, por QUALQUER tentativa de emissão (a recusada
+     * também): a referência da nota é "nfedev-{id da devolução}-…". Chave = id da nota.
+     * Vem com a entrada (número, fornecedor) para as telas de notas fiscais.
+     *
+     * @param  iterable<NotaFiscal>  $notas
+     * @return \Illuminate\Support\Collection<int,self>
+     */
+    public static function dasNotas(iterable $notas): \Illuminate\Support\Collection
+    {
+        $porNota = [];
+        $empresa = [];
+        foreach ($notas as $n) {
+            if (preg_match('/^nfedev-(\d+)-/', (string) $n->focus_ref, $m)) {
+                $porNota[$n->id] = (int) $m[1];
+                $empresa[$n->id] = (int) $n->empresa_id;
+            }
+        }
+        if ($porNota === []) {
+            return collect();
+        }
+        $devs = static::withoutGlobalScopes()->whereIn('id', array_unique($porNota))
+            ->with(['entrada' => fn ($q) => $q->withoutGlobalScopes()->select('id', 'numero', 'nome_emitente', 'cnpj_emitente')])
+            ->get()->keyBy('id');
+
+        return collect($porNota)
+            ->map(fn ($devId) => $devs->get($devId))
+            ->filter(fn ($d, $notaId) => $d && (int) $d->empresa_id === $empresa[$notaId]);
+    }
+
     public function estornada(): bool
     {
         return $this->estornada_em !== null;

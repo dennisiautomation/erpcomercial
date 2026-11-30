@@ -338,4 +338,206 @@ XML;
         $this->actingAsUser($this->dono, $this->unidade)->get(route('app.entradas-nfe.show', $e))
             ->assertOk()->assertSee('não está emitindo NF-e')->assertDontSee('Emitir nota de devolução');
     }
+
+    // ─── Revisão de 30/11/2026: envio sem resposta, parciais, trava, telas de notas ───
+
+    private function trocarHttp(callable|array $fake): void
+    {
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake($fake);
+    }
+
+    private function emitirPelaTela(NFeEntrada $e, NFeEntradaDevolucao $dev)
+    {
+        return $this->actingAsUser($this->dono, $this->unidade)->from(route('app.entradas-nfe.show', $e))
+            ->post(route('app.entradas-nfe.devolucoes.nota', [$e, $dev->id]));
+    }
+
+    private function notaDa(NFeEntradaDevolucao $dev): NotaFiscal
+    {
+        return NotaFiscal::withoutGlobalScopes()->findOrFail($dev->fresh()->nota_fiscal_id);
+    }
+
+    /** Tempo esgotado no envio: a Focus pode ter recebido. A nota fica aguardando; quem decide é a consulta pela referência. */
+    public function test_envio_sem_resposta_fica_aguardando_e_a_consulta_decide(): void
+    {
+        Queue::fake();
+        Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('cURL error 28: Operation timed out'));
+        $e = $this->entradaConcluida();
+        [$luva] = $e->itens()->get()->all();
+        $this->devolver($e, [$luva->id => '1']);
+        $dev = $this->dev($e);
+
+        $this->emitirPelaTela($e, $dev)->assertSessionHas('warning', fn ($m) => str_contains($m, 'não confirmou o recebimento'));
+        $nota = $this->notaDa($dev);
+        $this->assertSame(StatusNotaFiscal::Pendente, $nota->status, 'sem resposta não é recusa');
+        $this->assertSame(NotaDevolucaoCompra::SEM_RESPOSTA, $nota->focus_status);
+        Queue::assertPushed(\App\Jobs\ConsultarNotaFiscalJob::class);
+
+        // enquanto não se sabe: não emite de novo, não estorna, e a tela avisa
+        $this->emitirPelaTela($e, $dev)->assertSessionHas('error', fn ($m) => str_contains($m, 'já tem nota'));
+        $this->actingAsUser($this->dono, $this->unidade)->from(route('app.entradas-nfe.show', $e))
+            ->post(route('app.entradas-nfe.devolucoes.estornar', [$e, $dev->id]), ['estorno_motivo' => 'Fornecedor recusou'])
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'ainda está na SEFAZ'));
+        $this->assertSame(1, NotaFiscal::withoutGlobalScopes()->count());
+        $this->actingAsUser($this->dono, $this->unidade)->get(route('app.entradas-nfe.show', $e))
+            ->assertOk()->assertSee('ficou sem confirmação')->assertDontSee('Emitir a nota de novo');
+
+        // a Focus não conhece a referência, mas ainda é cedo: continua aguardando
+        $this->trocarHttp(['*' => Http::response(['codigo' => 'nao_encontrado', 'mensagem' => 'Nota fiscal não encontrada'], 404)]);
+        $consultar = fn () => $this->actingAsUser($this->dono, $this->unidade)->getJson(route('app.notas-fiscais.consultar', $nota));
+        $consultar()->assertOk()->assertJsonPath('status', 'pendente');
+
+        // passado o prazo, 404 = não chegou: vira recusada e libera emitir de novo
+        $this->travel(NotaDevolucaoCompra::ESPERA_SEM_RESPOSTA + 30)->seconds();
+        $consultar()->assertOk()->assertJsonPath('status', 'rejeitada');
+        $this->assertStringContainsString('não chegou à Focus', $nota->fresh()->focus_mensagem);
+        $this->actingAsUser($this->dono, $this->unidade)->get(route('app.entradas-nfe.show', $e))
+            ->assertOk()->assertSee('Emitir a nota de novo');
+    }
+
+    public function test_envio_sem_resposta_que_chegou_aparece_autorizado_na_consulta(): void
+    {
+        Queue::fake();
+        Http::fake(['*' => Http::response('Bad gateway', 502)]);
+        $e = $this->entradaConcluida();
+        [$luva] = $e->itens()->get()->all();
+        $this->devolver($e, [$luva->id => '1']);
+        $dev = $this->dev($e);
+
+        $this->emitirPelaTela($e, $dev)->assertSessionHas('warning');
+        $nota = $this->notaDa($dev);
+        $this->assertSame(StatusNotaFiscal::Pendente, $nota->status, 'erro 502 da Focus não é recusa');
+
+        $this->trocarHttp(['*' => Http::response(['status' => 'autorizado', 'numero' => '91', 'chave_nfe' => str_repeat('4', 44)], 200)]);
+        $this->actingAsUser($this->dono, $this->unidade)->getJson(route('app.notas-fiscais.consultar', $nota))
+            ->assertOk()->assertJsonPath('status', 'autorizada');
+        $this->assertSame('91', (string) $nota->fresh()->numero);
+        $this->assertSame(1, NotaFiscal::withoutGlobalScopes()->count(), 'uma nota só');
+    }
+
+    /** Homologação (30/11): repetir o envio com a mesma referência devolve 422 pending_operation / already_processed. */
+    public function test_focus_dizendo_que_a_nota_ja_esta_em_processamento_nao_e_recusa(): void
+    {
+        Queue::fake();
+        Http::fake(['*' => Http::response(['codigo' => 'pending_operation', 'mensagem' => 'A nota fiscal ainda está em processamento'], 422)]);
+        $e = $this->entradaConcluida();
+        [$luva] = $e->itens()->get()->all();
+        $this->devolver($e, [$luva->id => '1']);
+        $dev = $this->dev($e);
+
+        $this->emitirPelaTela($e, $dev)->assertSessionHas('warning');
+        $this->assertSame(StatusNotaFiscal::Pendente, $this->notaDa($dev)->status);
+        $this->assertNotNull($dev->fresh()->notaViva(), 'segura emitir de novo e estornar');
+    }
+
+    public function test_duas_emissoes_ao_mesmo_tempo_so_uma_passa(): void
+    {
+        Http::fake();
+        $e = $this->entradaConcluida();
+        [$luva] = $e->itens()->get()->all();
+        $this->devolver($e, [$luva->id => '1']);
+        $dev = $this->dev($e);
+
+        $outra = \Illuminate\Support\Facades\Cache::lock('nota-devolucao-compra-' . $dev->id, 60);
+        $this->assertTrue($outra->get());
+        $this->emitirPelaTela($e, $dev)->assertSessionHas('error', fn ($m) => str_contains($m, 'já está sendo enviada'));
+        Http::assertNothingSent();
+        $this->assertNull($dev->fresh()->nota_fiscal_id);
+        $outra->release();
+    }
+
+    public function test_estorno_direto_no_servico_respeita_a_nota_autorizada(): void
+    {
+        Queue::fake();
+        Http::fake(['*' => Http::response(['status' => 'autorizado', 'numero' => '9', 'chave_nfe' => str_repeat('5', 44)], 201)]);
+        $e = $this->entradaConcluida();
+        [$luva] = $e->itens()->get()->all();
+        $this->devolver($e, [$luva->id => '1']);
+        $dev = $this->dev($e);
+        $this->emitirPelaTela($e, $dev)->assertSessionHas('success');
+
+        try {
+            app(\App\Services\EntradaNFe\DevolucaoCompraService::class)->estornar($dev->fresh(), 'direto no serviço', $this->dono->id);
+            $this->fail('estornou com a nota autorizada');
+        } catch (\InvalidArgumentException $ex) {
+            $this->assertStringContainsString('Cancele a nota antes', $ex->getMessage());
+        }
+        $this->assertFalse($dev->fresh()->estornada());
+    }
+
+    /** 3 UN × R$ 100, frete 10, desconto 1, ICMS 12% (BC 309 / 37,08), IPI 10: devolvidas uma a uma. */
+    public function test_devolucao_em_tres_notas_fecha_com_a_compra(): void
+    {
+        $chave = '41261111222333000181550010000045131000045136';
+        $xml = <<<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe{$chave}" versao="4.00">
+<ide><mod>55</mod><serie>1</serie><nNF>4513</nNF><dhEmi>2026-11-20T10:00:00-03:00</dhEmi></ide>
+<emit><CNPJ>11222333000181</CNPJ><xNome>FORNECEDOR HOSPITALAR LTDA</xNome><enderEmit><xLgr>Rua das Industrias</xLgr><nro>500</nro><xBairro>Distrito</xBairro><cMun>4106902</cMun><xMun>Curitiba</xMun><UF>PR</UF><CEP>81000000</CEP></enderEmit><IE>9012345678</IE><CRT>3</CRT></emit>
+<dest><CNPJ>12345678000001</CNPJ></dest>
+<det nItem="1"><prod><cProd>LV-3</cProd><cEAN>SEM GTIN</cEAN><xProd>LUVA UN</xProd><NCM>40151900</NCM><CFOP>6102</CFOP><uCom>UN</uCom><qCom>3.0000</qCom><vUnCom>100.00</vUnCom><vProd>300.00</vProd><cEANTrib>SEM GTIN</cEANTrib><uTrib>UN</uTrib><qTrib>3.0000</qTrib><vUnTrib>100.00</vUnTrib><vFrete>10.00</vFrete><vDesc>1.00</vDesc></prod>
+<imposto><ICMS><ICMS00><orig>0</orig><CST>00</CST><modBC>3</modBC><vBC>309.00</vBC><pICMS>12.00</pICMS><vICMS>37.08</vICMS></ICMS00></ICMS><IPI><cEnq>999</cEnq><IPITrib><CST>50</CST><vBC>300.00</vBC><pIPI>3.33</pIPI><vIPI>10.00</vIPI></IPITrib></IPI></imposto></det>
+<total><ICMSTot><vProd>300.00</vProd><vNF>319.00</vNF></ICMSTot></total>
+</infNFe></NFe><protNFe><infProt><chNFe>{$chave}</chNFe></infProt></protNFe></nfeProc>
+XML;
+        $this->actingAs($this->dono);
+        Storage::disk('local')->put('nfe-entradas/tres.xml', $xml);
+        $entrada = NFeEntrada::withoutGlobalScopes()->create([
+            'empresa_id' => $this->empresa->id, 'unidade_id' => $this->unidade->id, 'estoque_id' => $this->estoqueId,
+            'chave_acesso' => $chave, 'numero' => '4513', 'serie' => '1',
+            'cnpj_emitente' => '11222333000181', 'nome_emitente' => 'FORNECEDOR HOSPITALAR LTDA',
+            'valor_produtos' => 300, 'valor_total' => 319, 'duplicatas' => [], 'status' => 'rascunho', 'xml_path' => 'nfe-entradas/tres.xml',
+        ]);
+        $item = $entrada->itens()->create(['numero_item' => 1, 'descricao' => 'LUVA UN', 'cfop' => '6102', 'unidade_comercial' => 'UN', 'quantidade' => 3,
+            'valor_unitario' => 100, 'valor_total' => 300, 'custo_total' => 319, 'acao' => 'vincular', 'produto_id' => $this->luva->id, 'fator_conversao' => 1]);
+        $e = app(EntradaNFeService::class)->concluir($entrada, ['estoque_id' => $this->estoqueId, 'gerar_conta_pagar' => false, 'itens' => []], $this->dono->id);
+
+        $notas = [];
+        foreach ([1, 2, 3] as $vez) {
+            $this->devolver($e, [$item->id => '1'])->assertSessionHas('success');
+            $notas[$vez] = app(NotaDevolucaoCompra::class)->montarPayload($this->dev($e), $this->config);
+        }
+        $campo = fn (string $k) => array_map(fn ($p) => $p['items'][0][$k], $notas);
+
+        $this->assertSame([1 => '3.33', 2 => '3.33', 3 => '3.34'], $campo('valor_frete'), 'a nota que fecha leva o centavo do frete');
+        $this->assertSame([1 => '0.33', 2 => '0.33', 3 => '0.34'], $campo('valor_desconto'));
+        $this->assertSame([1 => '3.33', 2 => '3.33', 3 => '3.34'], $campo('valor_ipi_devolvido'));
+        $this->assertSame([1 => '33.33', 2 => '33.33', 3 => '33.34'], $campo('percentual_devolvido'));
+        $this->assertSame([1 => '103.00', 2 => '103.00', 3 => '103.00'], $campo('icms_base_calculo'));
+        $this->assertSame([1 => '12.36', 2 => '12.36', 3 => '12.36'], $campo('icms_valor'));
+        $this->assertSame([1 => '100.00', 2 => '100.00', 3 => '100.00'], $campo('valor_bruto'), 'quantidade × preço não muda');
+        $soma = fn (string $k) => number_format(array_sum(array_map(fn ($p) => (float) $p[$k], $notas)), 2, '.', '');
+        $this->assertSame('319.00', $soma('valor_total'), 'as 3 notas somam a nota de compra');
+        $this->assertSame('37.08', $soma('icms_valor_total'));
+        $this->assertSame('10.00', $soma('valor_ipi_devolvido'));
+        $this->assertStringContainsString('Devolução parcial', $notas[3]['informacoes_adicionais_contribuinte']);
+    }
+
+    /** A nota de devolução não tem cliente: lista e página da nota mostram o fornecedor, inclusive na tentativa recusada. */
+    public function test_telas_de_notas_fiscais_mostram_o_fornecedor(): void
+    {
+        Queue::fake();
+        $recusa = ['codigo' => 'erro_validacao_schema', 'mensagem' => 'Erro de validação'];
+        Http::fakeSequence('homologacao.focusnfe.com.br/*')
+            ->push($recusa, 422)->push($recusa, 422)
+            ->push(['status' => 'autorizado', 'numero' => '78', 'chave_nfe' => str_repeat('8', 44)], 201);
+        $e = $this->entradaConcluida();
+        [$luva] = $e->itens()->get()->all();
+        $this->devolver($e, [$luva->id => '1']);
+        $dev = $this->dev($e);
+        $this->emitirPelaTela($e, $dev);
+        $recusada = $this->notaDa($dev);
+        $this->emitirPelaTela($e, $dev)->assertSessionHas('success');
+        $autorizada = $this->notaDa($dev);
+        $this->assertNotSame($recusada->id, $autorizada->id);
+
+        $this->actingAsUser($this->dono, $this->unidade)->get(route('app.notas-fiscais.index'))
+            ->assertOk()->assertSee('FORNECEDOR HOSPITALAR LTDA')->assertSee('Devolução ao fornecedor')->assertDontSee('Consumidor Final');
+        foreach ([$recusada, $autorizada] as $nota) {
+            $this->actingAsUser($this->dono, $this->unidade)->get(route('app.notas-fiscais.show', $nota))
+                ->assertOk()->assertSee('Fornecedor (destinatário)')->assertSee('FORNECEDOR HOSPITALAR LTDA')
+                ->assertSee('Devolução nº 1 da NF-e 4512')->assertDontSee('Consumidor Final');
+        }
+    }
 }

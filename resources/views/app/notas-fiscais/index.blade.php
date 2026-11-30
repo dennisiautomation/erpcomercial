@@ -202,9 +202,15 @@
                             <span class="badge bg-{{ $tipoBg }}">{{ strtoupper($nf->tipo->value) }}</span>
                         </td>
                         <td>
-                            {{ $nf->cliente->nome_razao_social ?? 'Consumidor Final' }}
-                            @if($nf->cliente?->cpf_cnpj)
-                                <small class="text-muted d-block">{{ $nf->cliente->cpf_cnpj }}</small>
+                            @if($devCompra = ($devolucoesCompra[$nf->id] ?? null))
+                                {{-- NF-e de devolução de compra: o destinatário é o fornecedor (30/11/2026) --}}
+                                {{ $devCompra->entrada?->nome_emitente ?? 'Fornecedor' }}
+                                <small class="text-muted d-block">Devolução ao fornecedor{{ $devCompra->entrada?->cnpj_emitente ? ' · ' . $devCompra->entrada->cnpj_emitente : '' }}</small>
+                            @else
+                                {{ $nf->cliente->nome_razao_social ?? 'Consumidor Final' }}
+                                @if($nf->cliente?->cpf_cnpj)
+                                    <small class="text-muted d-block">{{ $nf->cliente->cpf_cnpj }}</small>
+                                @endif
                             @endif
                         </td>
                         <td>

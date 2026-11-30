@@ -8,11 +8,13 @@ use App\Jobs\ConsultarNotaFiscalJob;
 use App\Models\ConfiguracaoFiscal;
 use App\Models\NFeEntrada;
 use App\Models\NFeEntradaDevolucao;
+use App\Models\NFeEntradaDevolucaoItem;
 use App\Models\NFeEntradaItem;
 use App\Models\NotaFiscal;
 use App\Services\FocusNFe\FiscalPayloadBuilder;
 use App\Services\FocusNFe\FocusNFeClient;
 use App\Services\FocusNFe\ReformaTributariaCalculator;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -35,12 +37,29 @@ use Illuminate\Support\Facades\Storage;
  *    regime normal → o mesmo CST da compra com os mesmos valores (proporcionais);
  *    ST e FCP-ST da compra voltam no grupo de ST;
  *  - IPI da compra → valor_ipi_devolvido + percentual_devolvido (NT 2016.002);
- *  - pagamento 90 (sem pagamento), frete 9.
+ *  - pagamento 90 (sem pagamento), frete 9;
+ *  - devolução em várias notas: a que FECHA o item leva o resto (frete, desconto, ICMS, IPI…),
+ *    para a soma das notas dar a nota de compra;
+ *  - envio sem resposta da Focus (tempo esgotado, erro 5xx, "ainda em processamento") NÃO é
+ *    recusa: a nota fica aguardando e é conferida pela referência (SEM_RESPOSTA).
  */
 class NotaDevolucaoCompra
 {
     public const NATUREZA = 'Devolução de compra para comercialização';
     public const NATUREZA_BONIFICACAO = 'Devolução de bonificação';
+
+    /**
+     * `focus_status` da nota cujo envio ficou sem confirmação (tempo esgotado, erro 5xx ou a Focus
+     * dizendo que a mesma referência já está em processamento). A nota pode ter chegado: fica
+     * pendente e a consulta pela referência decide (NFeService::consultar — 404 = não chegou).
+     */
+    public const SEM_RESPOSTA = 'envio_sem_resposta';
+
+    /** Folga de 1 centavo que a SEFAZ dá nas contas por item (com margem para o ponto flutuante). */
+    private const FOLGA_SEFAZ = 0.0105;
+
+    /** Segundos que a consulta espera antes de concluir, com 404, que o envio não chegou à Focus. */
+    public const ESPERA_SEM_RESPOSTA = 90;
 
     /**
      * Finais de CFOP que a SEFAZ aceita em NF-e de finalidade 4 (devolução/retorno).
@@ -268,7 +287,27 @@ class NotaDevolucaoCompra
      */
     public function emitir(NFeEntradaDevolucao $devolucao, array $cfops = [], ?string $natureza = null, ?string $observacao = null, ?FocusNFeClient $client = null): NotaFiscal
     {
+        // Uma emissão por vez para a mesma devolução (duas abas ou dois usuários): o envio à Focus
+        // leva até ~1 min com as repetições do cliente HTTP; a trava cobre esse tempo.
+        $trava = Cache::lock('nota-devolucao-compra-' . $devolucao->id, 150);
+        if (! $trava->get()) {
+            throw new \InvalidArgumentException("A nota da devolução nº {$devolucao->numero} já está sendo enviada (outra aba ou outra pessoa). Espere um instante e recarregue a tela.");
+        }
+
+        try {
+            return $this->enviar($devolucao, $cfops, $natureza, $observacao, $client);
+        } finally {
+            $trava->release();
+        }
+    }
+
+    private function enviar(NFeEntradaDevolucao $devolucao, array $cfops, ?string $natureza, ?string $observacao, ?FocusNFeClient $client): NotaFiscal
+    {
         $devolucao = NFeEntradaDevolucao::withoutGlobalScopes()->findOrFail($devolucao->id);
+        if ($viva = $devolucao->notaViva()) {
+            throw new \InvalidArgumentException("A devolução nº {$devolucao->numero} já tem nota "
+                . ($viva->status->value === 'autorizada' ? "autorizada (nº {$viva->numero})." : 'enviada, aguardando a SEFAZ.'));
+        }
         $entrada = NFeEntrada::withoutGlobalScopes()->findOrFail($devolucao->nfe_entrada_id);
         $config = $this->configDaEntrada($entrada);
         if (! $config?->emissao_fiscal_ativa || ! $config?->emite_nfe) {
@@ -279,17 +318,24 @@ class NotaDevolucaoCompra
         $client ??= FocusNFeClient::fromConfig($config);
         $ref = 'nfedev-' . $devolucao->id . '-' . time();
 
+        $semResposta = false;
         try {
             $response = $client->post("/v2/nfe?ref={$ref}", $payload);
             $data = (array) $response->json();
             $status = $response->status();
         } catch (\Throwable $e) {
             Log::error('NFe devolução: erro ao enviar', ['devolucao_id' => $devolucao->id, 'ref' => $ref, 'error' => $e->getMessage()]);
-            $data = ['status' => 'erro_interno', 'mensagem' => $e->getMessage()];
+            $data = ['mensagem' => $e->getMessage()];
             $status = 0;
+            $semResposta = true;
         }
+        // Sem confirmação NÃO é recusa: a Focus pode ter recebido. Vale para tempo esgotado/queda,
+        // erro 5xx e para a resposta à repetição automática do cliente HTTP com a mesma referência
+        // (422 pending_operation / already_processed — visto na homologação em 30/11/2026).
+        $incerto = $semResposta || $status >= 500
+            || in_array($data['codigo'] ?? null, ['pending_operation', 'already_processed'], true);
 
-        $nota = DB::transaction(function () use ($devolucao, $entrada, $config, $payload, $ref, $data, $status) {
+        $nota = DB::transaction(function () use ($devolucao, $entrada, $config, $payload, $ref, $data, $status, $incerto) {
             $nota = new NotaFiscal();
             $nota->empresa_id = $entrada->empresa_id;
             $nota->unidade_id = $entrada->unidade_id;
@@ -312,6 +358,11 @@ class NotaDevolucaoCompra
                 $nota->xml_url = $data['caminho_xml_nota_fiscal'] ?? null;
                 $nota->danfe_url = $data['caminho_danfe'] ?? null;
                 $nota->emitida_em = now();
+            } elseif ($incerto) {
+                $nota->status = StatusNotaFiscal::Pendente;
+                $nota->focus_status = self::SEM_RESPOSTA;
+                $nota->focus_mensagem = mb_substr('O envio ficou sem confirmação da Focus ('
+                    . trim((string) ($data['mensagem'] ?? '') ?: "HTTP {$status}") . '). Conferindo se a nota chegou.', 0, 1000);
             } else {
                 $nota->status = StatusNotaFiscal::Rejeitada;
                 $nota->focus_status = $focusStatus ?? 'erro';
@@ -348,6 +399,7 @@ class NotaDevolucaoCompra
         $xml = (new LeitorXmlNFe)->paraDevolucao(Storage::disk('local')->get($entrada->xml_path));
 
         $itensEntrada = NFeEntradaItem::where('nfe_entrada_id', $entrada->id)->get()->keyBy('id');
+        $anteriores = $this->quantidadesAnteriores($devolucao);
         $linhas = [];
         foreach ($devolucao->itens as $di) { // relação (carregada ou não)
             $item = $itensEntrada->get($di->nfe_entrada_item_id);
@@ -358,7 +410,7 @@ class NotaDevolucaoCompra
             if ((float) $di->quantidade_nota <= 0) {
                 continue;
             }
-            $linhas[] = ['dev_item' => $di, 'item' => $item, 'xml' => $x];
+            $linhas[] = ['dev_item' => $di, 'item' => $item, 'xml' => $x, 'anteriores' => $anteriores[$item->id] ?? []];
         }
         if ($linhas === []) {
             throw new \InvalidArgumentException('A devolução não tem itens com quantidade.');
@@ -375,19 +427,63 @@ class NotaDevolucaoCompra
         return [$entrada, $xml, $linhas, $interna];
     }
 
-    /** Um item da nota: a linha da compra na proporção do que voltou. */
+    /**
+     * Quanto de cada item da compra já voltou nas devoluções ANTERIORES a esta (não estornadas),
+     * uma quantidade por devolução: [nfe_entrada_item_id => [qtd, qtd…]]. Serve para a nota que
+     * fecha o item levar o resto dos centavos.
+     *
+     * @return array<int,array<int,float>>
+     */
+    protected function quantidadesAnteriores(NFeEntradaDevolucao $devolucao): array
+    {
+        if (! $devolucao->exists) {
+            return [];
+        }
+        $ids = NFeEntradaDevolucao::withoutGlobalScopes()
+            ->where('nfe_entrada_id', $devolucao->nfe_entrada_id)
+            ->whereNull('estornada_em')
+            ->where('id', '<', $devolucao->id)
+            ->pluck('id');
+        $r = [];
+        if ($ids->isNotEmpty()) {
+            foreach (NFeEntradaDevolucaoItem::whereIn('devolucao_id', $ids)->where('quantidade_nota', '>', 0)->orderBy('devolucao_id')->get() as $a) {
+                $r[(int) $a->nfe_entrada_item_id][] = (float) $a->quantidade_nota;
+            }
+        }
+
+        return $r;
+    }
+
+    /**
+     * Um item da nota: a linha da compra na proporção do que voltou. Quando esta devolução fecha
+     * o item depois de parciais, os valores rateados (frete, seguro, outras, desconto, ICMS, ST,
+     * FCP, IPI) são o que sobrou das parciais — a soma das notas dá a nota de compra.
+     */
     private function item(array $l, int $numero, string $cfop, bool $simples, ?ReformaTributariaCalculator $reforma, bool $devolucao = true): array
     {
         $x = $l['xml'];
         $qtd = (float) $l['dev_item']->quantidade_nota;
         $prop = $x['quantidade'] > 0 ? min(1.0, $qtd / $x['quantidade']) : 1.0;
         $inteiro = abs($prop - 1.0) < 0.000001;
-        $p = fn (float $v) => round($inteiro ? $v : $v * $prop, 2);
+        $ant = array_values(array_filter((array) ($l['anteriores'] ?? []), fn ($q) => $q > 0));
+        $fecha = ! $inteiro && $ant !== [] && $x['quantidade'] > 0
+            && abs(array_sum($ant) + $qtd - $x['quantidade']) < 0.00005;
+        // o que as parciais anteriores levaram (cada uma arredondada na sua nota)
+        $jaLevou = fn (float $v) => array_sum(array_map(fn ($q) => round($v * min(1.0, $q / $x['quantidade']), 2), $ant));
+        $p = fn (float $v) => $inteiro ? round($v, 2) : ($fecha ? max(0.0, round($v - $jaLevou($v), 2)) : round($v * $prop, 2));
         $f2 = fn (float $v) => number_format($v, 2, '.', '');
         $f4 = fn (float $v) => number_format($v, 4, '.', '');
 
         $unit = (float) $x['valor_unitario'];
         $bruto = $inteiro ? $x['valor_bruto'] : round($qtd * $unit, 2);
+        // Nota que fecha o item: o valor dos produtos é o que sobrou das parciais, desde que fique
+        // a no máximo 1 centavo de quantidade × preço (a SEFAZ confere essa conta com essa folga)
+        if ($fecha) {
+            $resto = round($x['valor_bruto'] - array_sum(array_map(fn ($q) => round($q * $unit, 2), $ant)), 2);
+            if (abs($resto - $bruto) < self::FOLGA_SEFAZ) {
+                $bruto = $resto;
+            }
+        }
         $qtdTrib = $x['quantidade_trib'] > 0 ? ($inteiro ? $x['quantidade_trib'] : round($x['quantidade_trib'] * $prop, 4)) : $qtd;
         $gtin = fn (?string $c) => ($c && ctype_digit($c)) ? $c : 'SEM GTIN';
 
@@ -429,6 +525,13 @@ class NotaDevolucaoCompra
             $icms = ['mod' => '3', 'bc' => $bruto, 'aliq' => $x['cred_sn_aliq'], 'valor' => $p($x['cred_sn_valor'])];
         } else {
             $icms = null;
+        }
+        // Nota que fecha o item: o resto do ICMS não pode fugir de BC × alíquota (a SEFAZ confere)
+        // (folga de 1 centavo; só quando a própria compra respeita a conta)
+        if ($fecha && $icms && $x['icms_valor'] > 0
+            && abs($x['icms_valor'] - round($x['icms_bc'] * $x['icms_aliq'] / 100, 2)) < self::FOLGA_SEFAZ
+            && abs($icms['valor'] - round($icms['bc'] * $icms['aliq'] / 100, 2)) >= self::FOLGA_SEFAZ) {
+            $icms['valor'] = round($icms['bc'] * $icms['aliq'] / 100, 2);
         }
 
         if ($simples || $compraSimples || in_array($cstCompra, ['90'], true)) {
@@ -472,7 +575,9 @@ class NotaDevolucaoCompra
         // ─── IPI da compra volta como IPI devolvido (não como IPI da nota) ───
         // Só existe em nota de finalidade 4; na nota normal (bonificação) vai em outras despesas.
         if ($x['ipi_valor'] > 0 && $devolucao) {
-            $it['percentual_devolvido'] = $f2(round($prop * 100, 2));
+            $it['percentual_devolvido'] = $f2($fecha
+                ? max(0.0, round(100 - array_sum(array_map(fn ($q) => round(min(1.0, $q / $x['quantidade']) * 100, 2), $ant)), 2))
+                : round($prop * 100, 2));
             $it['valor_ipi_devolvido'] = $f2($p($x['ipi_valor']));
         } elseif ($x['ipi_valor'] > 0) {
             $it['valor_outras_despesas'] = $f2((float) ($it['valor_outras_despesas'] ?? 0) + $p($x['ipi_valor']));
