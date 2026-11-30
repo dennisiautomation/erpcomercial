@@ -11265,6 +11265,20 @@ Pedido do Dennis: "revise todo o processo e os testes e refaça" → 5 pontos ac
 - **Nenhuma nota real foi emitida.** A devolução da entrada 12 da DK segue sem nota até alguém clicar em "Emitir NF-e de devolução".
 - **Git:** produção = branch `nota-devolucao-compra-30nov`; a `main` segue em `5d2a2cd` até o Dennis mandar juntar.
 
+### Vídeo de treinamento (30/11, pedido do Dennis: "cria um vídeo de treinamento de como fazer")
+- Projeto `/home/ubuntu/video-tutorial/erp-nota-devolucao/` (mesma base do vídeo "Devolução de compra ao fornecedor" de 24/11):
+  9 cenas, voz Paulo Radames em velocidade normal, tom de explicação, ~1min53. Saída em
+  `saida/nota-de-devolucao-ao-fornecedor.mp4` (1080p) e `-leve.mp4` (720p).
+- Roteiro: devolver na nota de entrada com a caixinha "em seguida, montar a NF-e" → nota montada no cartão → código fiscal
+  sugerido e observação → emitir → autorizada (número, chave, DANFE, XML) → Fiscal → Notas Fiscais com o fornecedor →
+  estorno travado com nota autorizada e devolução antiga com o mesmo botão → se a SEFAZ recusar / quem emite.
+- Telas gravadas num ERP descartável (`erp-video-*`, já desligado) com dados fictícios e um **emissor de mentira**
+  (`app/focus-falsa.php` em 127.0.0.1:8099; só a cópia do vídeo tem o `FocusNFeClient` apontado para ele). Nenhuma nota real.
+- **Armadilha 133. Ambiente com `QUEUE_CONNECTION=sync` + nota autorizada com caminho de XML:** o `BaixarXmlNotaJob` (disparado
+  pelo `saved` da nota) roda na hora, dentro da transação da emissão, e a exceção dele ("XML ainda indisponível") desfaz a nota.
+  Na produção a fila é o Redis e o job roda depois, com novas tentativas. Em ambiente de teste/vídeo: fila assíncrona ou resposta
+  sem `caminho_xml_nota_fiscal`.
+
 ### Situação em 30/11 e próximos passos
 - **Branch `nota-devolucao-compra-30nov` enviada ao GitHub em 30/11** (pedido do Dennis: "alimente o docs.md e suba para o git").
   As correções da revisão (seção acima) foram em um commit seguinte da mesma branch, também enviado em 30/11 ("Sim, commit e GitHub").
