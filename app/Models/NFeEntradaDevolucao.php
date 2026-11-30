@@ -22,6 +22,7 @@ class NFeEntradaDevolucao extends Model
         'numero',
         'motivo',
         'documento',
+        'nota_fiscal_id',
         'valor_total',
         'valor_abatido',
         'credito_fornecedor',
@@ -61,6 +62,20 @@ class NFeEntradaDevolucao extends Model
     public function estornador(): BelongsTo
     {
         return $this->belongsTo(User::class, 'estornada_por');
+    }
+
+    /** NF-e de devolução emitida pelo ERP (30/11/2026) — a última tentativa. */
+    public function notaFiscal(): BelongsTo
+    {
+        return $this->belongsTo(NotaFiscal::class)->withoutGlobalScopes();
+    }
+
+    /** Nota que segura o estorno: autorizada ou ainda na SEFAZ. Rejeitada/cancelada não segura. */
+    public function notaViva(): ?NotaFiscal
+    {
+        $nota = $this->notaFiscal;
+
+        return $nota && in_array($nota->status?->value, ['autorizada', 'pendente', 'contingencia'], true) ? $nota : null;
     }
 
     public function estornada(): bool

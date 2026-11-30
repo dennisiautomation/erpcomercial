@@ -234,6 +234,14 @@
                         </a>
                     </div>
                     @endif
+                    @if($devolucaoCompra ?? null)
+                    <div class="col-12">
+                        <label class="text-muted small d-block">Devolução de compra</label>
+                        <a href="{{ route('app.entradas-nfe.show', $devolucaoCompra->nfe_entrada_id) }}#nota-dev-{{ $devolucaoCompra->id }}" class="btn btn-outline-primary btn-sm">
+                            <i class="bi bi-box-arrow-left me-1"></i> Devolução nº {{ $devolucaoCompra->numero }} da NF-e {{ $devolucaoCompra->entrada?->numero }} — {{ $devolucaoCompra->entrada?->nome_emitente }}
+                        </a>
+                    </div>
+                    @endif
                 </div>
             </div>
         </div>

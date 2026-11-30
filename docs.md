@@ -11145,3 +11145,71 @@ de outra empresa são descartados ao gravar; excluir a categoria não mexe em pr
 - **Rollback:** `migrate:rollback --step=1` (com os arquivos novos no lugar) → extrair `arquivos/` do backup por cima de
   `/var/www` → apagar os 4 de `novos.txt` → `route:cache` + `view:cache` + USR2.
 - **Git:** branch `loja-categorias-27nov` levada à `main` por avanço rápido e enviada ao GitHub em 27/11 (ordem do Dennis: "Sim, main e GitHub") → `main` = GitHub = produção.
+
+
+---
+
+## NF-e de devolução de compra ao fornecedor (30/11/2026) — branch `nota-devolucao-compra-30nov`, NÃO está em produção
+
+**Pedido do Dennis (30/11):** "precisamos incluir a função de emitir a nota de devolução… ver a api da focus e parâmetros de
+cfop" → plano aprovado ("Sim, faça a fase 1"). Revoga a decisão de 24/11 (devolução de compra só no estoque, sem nota).
+
+**Onde cada coisa vive: a DEVOLUÇÃO continua no `DevolucaoCompraService` (estoque + contas a pagar, igual a 24/11); a NOTA é um
+passo seguinte, em `App\Services\EntradaNFe\NotaDevolucaoCompra`, que monta a NF-e de uma devolução já registrada lendo a nota
+de compra pelo XML guardado (`nfe_entradas.xml_path`). A devolução aponta para a última nota emitida (`nfe_entrada_devolucoes.nota_fiscal_id`).**
+
+### Perícia (produção, só leitura, 30/11)
+- Só a DK (empresa 7, Simples, PI) usa a entrada de NF-e: 13 entradas, todas com XML; 1 devolução (entrada 12, R$ 8.479,80) sem nota.
+- Fornecedores: 11 de fora do PI (6101/6102/6107), 2 do PI (5101/5102); 1 nota de bonificação (6910, entrada 4); IPI em 4 notas
+  (entradas 1, 3, 4, 6); sem ST; CST 00/40 e CSOSN 102/400.
+- `nfe_entrada_itens` não guarda imposto por item → tudo sai do XML (`LeitorXmlNFe::paraDevolucao`).
+
+### Regras da nota
+| Ponto | Regra |
+|---|---|
+| Tipo | NF-e de saída (`tipo_documento` 1), `notas_referenciadas` = chave da compra, destinatário = fornecedor do XML (CNPJ, IE → indicador 1/2/9, endereço) |
+| Finalidade | **4 (devolução)** quando todos os CFOPs são de devolução; **1 (normal)** quando nenhum é (bonificação 5949/6949). Misturar os dois na mesma nota é recusado antes de enviar (a SEFAZ rejeita) |
+| CFOP | `cfopDevolucao`: x101–x108/x120/x122 → 5202/6202; ST x401–x405 → 5411/6411; bonificação x910 → 5949/6949 (marcado "confira"); outro → 5949/6949 "confira". 5 = fornecedor da UF da loja, 6 = de fora. A tela deixa trocar (sugestões 202, 201, 411, 556, 553, 949) e recusa CFOP com o dígito de origem errado |
+| Valores | mesmo preço unitário da compra; quantidade devolvida; frete/seguro/outras/desconto **proporcionais**; devolução inteira do item usa os valores exatos do XML |
+| ICMS | loja do Simples → **CSOSN 900** com o ICMS destacado na compra (BC/alíquota/valor proporcionais; sem destaque vai zerado — 900 exige o grupo); crédito do Simples do fornecedor (CSOSN 101) volta igual. Regime normal → mesmo CST da compra (CSOSN do fornecedor vira CST 90). ST e FCP-ST da compra voltam no grupo de ST |
+| IPI | finalidade 4 → `valor_ipi_devolvido` + `percentual_devolvido` (NT 2016.002), sem grupo de IPI; finalidade 1 → em outras despesas |
+| PIS/COFINS | CST 49 sem valor |
+| Pagamento/frete | `forma_pagamento` 90 (sem pagamento), `modalidade_frete` 9; `presenca_comprador` 9; `consumidor_final` 0 quando o fornecedor tem IE |
+| Texto | "Devolução total/parcial referente à NF-e nº X série Y de dd/mm/aaaa, chave …. Motivo: …" + observação da tela + `informacoes_complementares` da configuração fiscal |
+
+### Tela (Estoque → Entradas NF-e → a entrada)
+- Formulário "Devolver ao fornecedor": caixinha **"Em seguida, montar a NF-e de devolução para eu conferir e emitir"** (marcada; só aparece
+  se a loja emite NF-e e o usuário pode emitir notas). Registrar volta à tela com a nota aberta no cartão da devolução.
+- Cartão de cada devolução: fornecedor, cada item com CFOP da compra → CFOP da devolução (editável), natureza, observação e
+  **"Emitir NF-e de devolução"**. Depois: autorizada (nº, chave, DANFE, XML, abrir a nota) / na SEFAZ (a tela consulta a cada 15 s
+  e recarrega) / recusada (motivo + "Emitir a nota de novo"). Vale também para devolução registrada antes (ex.: a da entrada 12 da DK).
+- **Estorno travado** enquanto a nota está autorizada ("cancele antes a NF-e de devolução") ou na SEFAZ. Nota cancelada/recusada não trava.
+- Página da nota fiscal mostra "Devolução nº N da NF-e X — fornecedor", com link de volta.
+- Permissão: rota `entradas-nfe.devolucoes.nota` com `permission:notas_fiscais,criar` + `plano:fiscal` (dono, gerente, caixa, admin).
+- Loja que não emite NF-e: o formulário diz "Esta loja não está emitindo NF-e" e nada da nota aparece.
+
+### Validação (30/11)
+- `tests/Feature/App/NotaDevolucaoCompraTest.php` (10 testes): na `main` **10 ❌**, na branch
+  **10 ✅**; com `DevolucaoCompraFornecedorTest` e entrada de NF-e, 21 ✅. Suíte inteira: 543, só as 2 falhas antigas de sempre.
+  Ambiente: `~/erp-validacao/misto-devolucao-24nov/suite.sh <checkout> [--filter …]`.
+- **Homologação da Focus com os XMLs reais da DK** (devolução montada em memória — nada gravado no banco de produção; token de
+  homologação da DK; cada nota autorizada foi cancelada na homologação logo depois; script em
+  `scripts/validar-nota-devolucao-30nov.homolog.php`):
+  | Caso | Nota | Resultado |
+  |---|---|---|
+  | Entrada 1, MEDIX (SC), 2 itens com IPI, parcial | 6202, CSOSN 900 c/ ICMS 4%, vIPIDevol | **autorizada** (homolog. nº 3) |
+  | Entrada 13, RIGEL MEDICAL (PR, Simples), 2 itens | 6202, CSOSN 900 zerado | **autorizada** (nº 4) |
+  | Entrada 4, MEM (SP), bonificação 6910, item inteiro | finalidade 1, 6949 | **autorizada** (nº 7) — antes, com finalidade 4: rejeição **327** "CFOP inválido para NF de devolução" → regra da finalidade |
+  | Entrada 10, ALFA (PI), interna | 5202, CSOSN 900 c/ ICMS | **autorizada** (nº 8) com a referência trocada por uma chave da homologação — com a chave real a SEFAZ-PI de homologação dá **267** (chave inexistente: ela só existe na produção) |
+  XML autorizado conferido: `finNFe 4`, `refNFe`, `CFOP 6202`, `CSOSN 900` com vBC/pICMS/vICMS, `pDevol`/`vIPIDevol`, `tPag 90`, `indIEDest 1`.
+- Visto na homologação também: **545** "devolução com valor total superior à NF-e devolvida" — a SEFAZ confere o valor contra a nota referenciada.
+- **Não validado:** regime normal (nenhum cliente usa a entrada de NF-e), ST/FCP-ST (nenhuma compra da DK tem), IBS/CBS em
+  devolução de regime normal, aparelho de verdade.
+
+### Armadilhas desta rodada
+- **127. `FocusNFeClient` repete a chamada quando a resposta é erro** (`retry(2, …, throw: false)` repete em 4xx também): em teste com
+  `Http::fakeSequence`, a recusa precisa vir 2×.
+- **128. Finalidade 4 só aceita CFOP de devolução** (finais 201, 202, 208–210, 410–413, 503, 553, 555, 556, 660–662, 918, 919, 921 —
+  `NotaDevolucaoCompra::FINS_DEVOLUCAO`); 5949/6949 com finalidade 4 = rejeição 327. Bonificação sai como nota normal referenciando a compra.
+- **129. Numeração da homologação da Focus da DK tinha números antigos (2023)**: as primeiras tentativas dão 539 "duplicidade com diferença
+  na chave"; cada tentativa anda um número. Não acontece na produção.

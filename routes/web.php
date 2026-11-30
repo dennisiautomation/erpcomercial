@@ -588,6 +588,11 @@ Route::middleware(['auth', 'suspensao', 'unidade', \App\Http\Middleware\Restring
         ->whereNumber('devolucao')
         ->name('entradas-nfe.devolucoes.estornar')
         ->middleware('permission:estoque,criar');
+    // NF-e de devolução de compra (30/11/2026): emite a nota de uma devolução já registrada
+    Route::post('estoque/entradas-nfe/{entrada}/devolucoes/{devolucao}/nota', [App\EntradaNFeController::class, 'emitirNotaDevolucao'])
+        ->whereNumber('devolucao')
+        ->name('entradas-nfe.devolucoes.nota')
+        ->middleware(['permission:notas_fiscais,criar', 'plano:fiscal']);
     Route::delete('estoque/entradas-nfe/{entrada}', [App\EntradaNFeController::class, 'destroy'])
         ->name('entradas-nfe.destroy')
         ->middleware('permission:estoque,criar');

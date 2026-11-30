@@ -24,9 +24,10 @@ use Illuminate\Support\Facades\DB;
  *    vira `cancelada`; o que já estava pago fica como crédito com o fornecedor
  *    (só anotado — o caixa e o banco não são tocados).
  *
- * O ERP NÃO emite nota de devolução (decisão do Dennis, 24/11): se alguém emitir
- * fora, o número/chave fica anotado em `documento`. A nota nova do fornecedor
- * entra pelo caminho normal da entrada de NF-e.
+ * A NF-e de devolução (30/11/2026) é emitida DEPOIS, para a devolução já registrada,
+ * por NotaDevolucaoCompra (decisão de 24/11 de não emitir foi revogada). Nota emitida
+ * fora do sistema continua anotada em `documento`. A nota nova do fornecedor entra
+ * pelo caminho normal da entrada de NF-e.
  */
 class DevolucaoCompraService
 {

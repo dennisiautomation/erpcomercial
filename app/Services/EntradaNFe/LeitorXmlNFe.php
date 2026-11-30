@@ -111,6 +111,107 @@ class LeitorXmlNFe
         ];
     }
 
+    /**
+     * O que a NF-e de DEVOLUÇÃO de compra precisa da nota original (30/11/2026):
+     * o fornecedor completo (vira o destinatário) e, por item, os valores e os
+     * impostos como vieram — a devolução repete a nota de compra na proporção
+     * da quantidade devolvida.
+     *
+     * @return array{chave:string, numero:?string, serie:?string, data_emissao:?string,
+     *   fornecedor:array, itens:array<int,array>}
+     */
+    public function paraDevolucao(string $xml): array
+    {
+        $base = $this->ler($xml); // mesma validação/mensagens da entrada
+        $doc = simplexml_load_string(trim(preg_replace('/^\xEF\xBB\xBF/', '', $xml)), \SimpleXMLElement::class, LIBXML_NONET);
+        $doc->registerXPathNamespace('n', self::NS);
+        $inf = $doc->xpath('//n:infNFe')[0];
+        $inf->registerXPathNamespace('n', self::NS);
+
+        $emit = $this->filho($inf, 'emit');
+        $ender = $this->filho($emit, 'enderEmit');
+
+        $itens = [];
+        foreach ($inf->xpath('n:det') as $det) {
+            $det->registerXPathNamespace('n', self::NS);
+            $prod = $this->filho($det, 'prod');
+            $imp = $this->filho($det, 'imposto');
+            $icms = null;
+            if ($grupo = $this->filho($imp, 'ICMS')) {
+                $icms = $grupo->children(self::NS)[0] ?? null; // ICMS00, ICMS10, ICMSSN102…
+            }
+            $ipiTrib = $this->filho($this->filho($imp, 'IPI'), 'IPITrib');
+            $num = fn (?\SimpleXMLElement $no, string $tag) => (float) ($this->texto($no, $tag) ?? 0);
+
+            $itens[(int) $det['nItem']] = [
+                'codigo'        => $this->texto($prod, 'cProd'),
+                'ean'           => $this->texto($prod, 'cEAN'),
+                'ean_trib'      => $this->texto($prod, 'cEANTrib'),
+                'descricao'     => $this->texto($prod, 'xProd'),
+                'ncm'           => $this->texto($prod, 'NCM'),
+                'cest'          => $this->texto($prod, 'CEST'),
+                'cfop'          => $this->texto($prod, 'CFOP'),
+                'unidade'       => $this->texto($prod, 'uCom'),
+                'quantidade'    => $num($prod, 'qCom'),
+                'valor_unitario' => $this->texto($prod, 'vUnCom'),
+                'valor_bruto'   => $num($prod, 'vProd'),
+                'unidade_trib'  => $this->texto($prod, 'uTrib'),
+                'quantidade_trib' => $num($prod, 'qTrib'),
+                'valor_unitario_trib' => $this->texto($prod, 'vUnTrib'),
+                'frete'         => $num($prod, 'vFrete'),
+                'seguro'        => $num($prod, 'vSeg'),
+                'outras'        => $num($prod, 'vOutro'),
+                'desconto'      => $num($prod, 'vDesc'),
+                'origem'        => $this->texto($icms, 'orig') ?? '0',
+                'cst'           => $this->texto($icms, 'CST') ?? $this->texto($icms, 'CSOSN'),
+                'icms_mod_bc'   => $this->texto($icms, 'modBC'),
+                'icms_red_bc'   => $num($icms, 'pRedBC'),
+                'icms_bc'       => $num($icms, 'vBC'),
+                'icms_aliq'     => $num($icms, 'pICMS'),
+                'icms_valor'    => $num($icms, 'vICMS'),
+                'cred_sn_aliq'  => $num($icms, 'pCredSN'),
+                'cred_sn_valor' => $num($icms, 'vCredICMSSN'),
+                'st_mod_bc'     => $this->texto($icms, 'modBCST'),
+                'st_mva'        => $num($icms, 'pMVAST'),
+                'st_red_bc'     => $num($icms, 'pRedBCST'),
+                'st_bc'         => $num($icms, 'vBCST'),
+                'st_aliq'       => $num($icms, 'pICMSST'),
+                'st_valor'      => $num($icms, 'vICMSST'),
+                'fcp_bc'        => $num($icms, 'vBCFCP'),
+                'fcp_aliq'      => $num($icms, 'pFCP'),
+                'fcp_valor'     => $num($icms, 'vFCP'),
+                'fcp_st_bc'     => $num($icms, 'vBCFCPST'),
+                'fcp_st_aliq'   => $num($icms, 'pFCPST'),
+                'fcp_st_valor'  => $num($icms, 'vFCPST'),
+                'ipi_valor'     => $num($ipiTrib, 'vIPI'),
+            ];
+        }
+
+        return [
+            'chave'        => $base['chave'],
+            'numero'       => $base['numero'],
+            'serie'        => $base['serie'],
+            'data_emissao' => $base['data_emissao'],
+            'fornecedor'   => [
+                'cnpj'        => $this->texto($emit, 'CNPJ'),
+                'cpf'         => $this->texto($emit, 'CPF'),
+                'nome'        => $this->texto($emit, 'xNome'),
+                'ie'          => $this->texto($emit, 'IE'),
+                'crt'         => $this->texto($emit, 'CRT'),
+                'logradouro'  => $this->texto($ender, 'xLgr'),
+                'numero'      => $this->texto($ender, 'nro'),
+                'complemento' => $this->texto($ender, 'xCpl'),
+                'bairro'      => $this->texto($ender, 'xBairro'),
+                'codigo_municipio' => $this->texto($ender, 'cMun'),
+                'cidade'      => $this->texto($ender, 'xMun'),
+                'uf'          => $this->texto($ender, 'UF'),
+                'cep'         => $this->texto($ender, 'CEP'),
+                'telefone'    => $this->texto($ender, 'fone'),
+            ],
+            'itens' => $itens,
+        ];
+    }
+
     private function item(\SimpleXMLElement $det): array
     {
         $prod = $this->filho($det, 'prod');

@@ -79,8 +79,12 @@ class NotaFiscalController extends Controller
     public function show(NotaFiscal $notaFiscal)
     {
         $notaFiscal->load(['cliente', 'venda', 'unidade', 'empresa', 'cartasCorrecao.user']);
+        // NF-e de devolução de compra (30/11/2026): volta para a entrada da nota de compra
+        $devolucaoCompra = \App\Models\NFeEntradaDevolucao::withoutGlobalScopes()
+            ->where('empresa_id', $notaFiscal->empresa_id)->where('nota_fiscal_id', $notaFiscal->id)
+            ->with('entrada:id,numero,nome_emitente')->first();
 
-        return view('app.notas-fiscais.show', compact('notaFiscal'));
+        return view('app.notas-fiscais.show', compact('notaFiscal', 'devolucaoCompra'));
     }
 
     /* ------------------------------------------------------------------ */

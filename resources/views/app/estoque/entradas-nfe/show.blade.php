@@ -25,7 +25,8 @@
     </div>
 @endif
 
-{{-- Devolução de compra ao fornecedor (24/11/2026): sem emitir nota; estoque sai e as contas a pagar da nota são abatidas --}}
+{{-- Devolução de compra ao fornecedor (24/11/2026): estoque sai e as contas a pagar da nota são abatidas.
+     NF-e de devolução (30/11/2026): passo seguinte, no cartão de cada devolução (NotaDevolucaoCompra). --}}
 @if($entrada->devolucao_situacao !== 'total')
 <div class="collapse {{ old('motivo') ? 'show' : '' }} mb-3" id="devolver">
     <form method="POST" action="{{ route('app.entradas-nfe.devolver', $entrada) }}" class="erp-card border-danger-subtle"
@@ -36,7 +37,12 @@
             <p class="small text-muted mb-3">
                 Informe quanto volta de cada item, na unidade da nota. O que voltar sai do estoque
                 <strong>{{ $entrada->estoque?->nome }}</strong> e o valor é tirado das contas a pagar desta nota que ainda estão em aberto.
-                O sistema não emite nota de devolução. A nota nova do fornecedor entra pelo caminho de sempre.
+                @if($podeEmitirNota)
+                    Depois de registrar, o sistema monta a <strong>NF-e de devolução</strong> para o fornecedor, você confere e emite.
+                @else
+                    Esta loja não está emitindo NF-e, então a nota de devolução não sai por aqui.
+                @endif
+                A nota nova do fornecedor entra pelo caminho de sempre.
             </p>
             <div class="table-responsive mb-3">
                 <table class="table table-sm align-middle mb-0">
@@ -82,9 +88,9 @@
                            value="{{ old('motivo') }}" placeholder="Ex.: mercadoria com defeito, o fornecedor vai mandar outra">
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label small fw-semibold" for="devDocumento">Nota de devolução (opcional)</label>
+                    <label class="form-label small fw-semibold" for="devDocumento">Nota emitida fora do sistema (opcional)</label>
                     <input type="text" class="form-control" id="devDocumento" name="documento" maxlength="60"
-                           value="{{ old('documento') }}" placeholder="Número ou chave, se alguém emitiu">
+                           value="{{ old('documento') }}" placeholder="Número ou chave, se já emitiu em outro lugar">
                 </div>
             </div>
             <div class="small mb-3">
@@ -103,6 +109,15 @@
                     <i class="bi bi-info-circle me-1"></i> Esta nota não gerou contas a pagar no sistema: só o estoque muda.
                 @endif
             </div>
+            @if($podeEmitirNota && $podeNotas)
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" name="emitir_nota" value="1" id="devEmitirNota"
+                           @checked(old('emitir_nota', '1') === '1')>
+                    <label class="form-check-label small" for="devEmitirNota">
+                        Em seguida, montar a NF-e de devolução para eu conferir e emitir
+                    </label>
+                </div>
+            @endif
             <button type="submit" class="btn btn-danger" @disabled($contasAbertas->isNotEmpty() && ! $podeFinanceiro)>
                 <i class="bi bi-check-lg me-1"></i> Registrar devolução
             </button>
@@ -206,11 +221,18 @@
                 @if((float) $dev->credito_fornecedor > 0 && ! $dev->estornada())
                     <div class="text-warning-emphasis">Crédito com o fornecedor (já estava pago): R$ {{ $fmt($dev->credito_fornecedor) }}</div>
                 @endif
+                @include('app.estoque.entradas-nfe._nota-devolucao', ['dev' => $dev])
                 @if($dev->estornada())
                     {{-- Estorno (24/11/2026) --}}
                     <div class="mt-1"><i class="bi bi-arrow-counterclockwise me-1"></i>Estornada em
                         {{ $dev->estornada_em->timezone('America/Sao_Paulo')->format('d/m/Y H:i') }} por {{ $dev->estornador?->name }}
                         — {{ $dev->estorno_motivo }}. A mercadoria voltou ao estoque{{ ! empty($dev->contas_ajustadas) ? ' e as contas a pagar voltaram como estavam' : '' }}.</div>
+                @elseif($viva = $dev->notaViva())
+                    {{-- Nota de devolução autorizada/na SEFAZ segura o estorno (30/11/2026) --}}
+                    <div class="text-muted mt-1"><i class="bi bi-lock me-1"></i>
+                        {{ $viva->status->value === 'autorizada'
+                            ? 'Para estornar esta devolução, cancele antes a NF-e de devolução.'
+                            : 'Para estornar, espere a resposta da SEFAZ sobre a nota.' }}</div>
                 @else
                     <button class="btn btn-sm btn-outline-secondary mt-1" type="button" data-bs-toggle="collapse"
                             data-bs-target="#estornar{{ $dev->id }}" aria-expanded="false" aria-controls="estornar{{ $dev->id }}">
@@ -235,6 +257,24 @@
     </div>
 </div>
 @endif
+
+{{-- Nota de devolução na SEFAZ (30/11/2026): pergunta a situação a cada 15 s e recarrega quando muda --}}
+<script>
+(function () {
+    var links = document.querySelectorAll('[data-nota-pendente]');
+    if (!links.length) return;
+    var vezes = 0;
+    var timer = setInterval(function () {
+        if (++vezes > 20) return clearInterval(timer);
+        links.forEach(function (a) {
+            fetch(a.dataset.notaPendente, {headers: {'Accept': 'application/json'}})
+                .then(function (r) { return r.json(); })
+                .then(function (j) { if (j && j.status && j.status !== 'pendente') location.reload(); })
+                .catch(function () {});
+        });
+    }, 15000);
+})();
+</script>
 
 @if($entrada->devolucao_situacao !== 'total')
 <script>

@@ -93,11 +93,34 @@ class EntradaNFeController extends Controller
             $devSvc = app(\App\Services\EntradaNFe\DevolucaoCompraService::class);
             $entrada->load(['devolucoes.itens', 'devolucoes.user:id,name', 'devolucoes.estornador:id,name']);
 
+            // NF-e de devolução (30/11/2026): o que cada devolução sem nota viva mostra antes de emitir
+            $notaSvc = app(\App\Services\EntradaNFe\NotaDevolucaoCompra::class);
+            $entrada->load('devolucoes.notaFiscal');
+            $podeEmitirNota = $notaSvc->podeEmitir($entrada);
+            $previas = [];
+            if ($podeEmitirNota) {
+                foreach ($entrada->devolucoes as $dev) {
+                    if ($dev->estornada() || $dev->notaViva()) {
+                        continue;
+                    }
+                    try {
+                        $previas[$dev->id] = $notaSvc->previa($dev);
+                    } catch (\InvalidArgumentException $e) {
+                        $previas[$dev->id] = ['erro' => $e->getMessage()];
+                    }
+                }
+            }
+
             return view('app.estoque.entradas-nfe.show', [
                 'entrada'        => $entrada,
                 'jaDevolvido'    => $devSvc->jaDevolvido($entrada),
                 'contasAbertas'  => $devSvc->contasEmAberto($entrada),
                 'podeFinanceiro' => CheckPermission::canUser(auth()->user(), 'financeiro', 'editar'),
+                'podeEmitirNota' => $podeEmitirNota,
+                'podeNotas'      => CheckPermission::canUser(auth()->user(), 'notas_fiscais', 'criar'),
+                'previas'        => $previas,
+                'sugestoesCfop'  => \App\Services\EntradaNFe\NotaDevolucaoCompra::SUGESTOES,
+                'abrirNota'      => (int) session('abrir_nota_devolucao'),
             ]);
         }
 
@@ -157,7 +180,8 @@ class EntradaNFeController extends Controller
 
     /**
      * Devolução de compra ao fornecedor (24/11/2026, DK): tira do estoque e abate
-     * as contas a pagar da nota. Não emite nota (o documento, se houver, é anotado).
+     * as contas a pagar da nota. A NF-e de devolução (30/11/2026) é um passo seguinte,
+     * na própria tela: com "emitir_nota" marcado a tela volta com a nota aberta para conferir.
      */
     public function devolver(Request $request, NFeEntrada $entrada)
     {
@@ -192,7 +216,52 @@ class EntradaNFeController extends Controller
             $msg .= " {$f($dev->credito_fornecedor)} já estavam pagos: ficam como crédito com o fornecedor.";
         }
 
+        if ($request->boolean('emitir_nota')) {
+            $msg .= ' Confira a nota de devolução abaixo e clique em Emitir.';
+
+            return redirect()->to(route('app.entradas-nfe.show', $entrada) . '#nota-dev-' . $dev->id)
+                ->with('success', $msg)->with('abrir_nota_devolucao', $dev->id);
+        }
+
         return redirect()->route('app.entradas-nfe.show', $entrada)->with('success', $msg);
+    }
+
+    /** NF-e de devolução de compra (30/11/2026) para uma devolução já registrada. */
+    public function emitirNotaDevolucao(Request $request, NFeEntrada $entrada, int $devolucao)
+    {
+        $request->validate([
+            'cfops'      => 'nullable|array',
+            'cfops.*'    => 'nullable|string|max:4',
+            'natureza'   => 'nullable|string|max:60',
+            'observacao' => 'nullable|string|max:500',
+        ]);
+        $dev = \App\Models\NFeEntradaDevolucao::withoutGlobalScopes()
+            ->where('nfe_entrada_id', $entrada->id)->findOrFail($devolucao);
+        if ($viva = $dev->notaViva()) {
+            return back()->with('error', "A devolução nº {$dev->numero} já tem nota "
+                . ($viva->status->value === 'autorizada' ? "autorizada (nº {$viva->numero})." : 'enviada, aguardando a SEFAZ.'));
+        }
+
+        try {
+            $nota = app(\App\Services\EntradaNFe\NotaDevolucaoCompra::class)->emitir(
+                $dev,
+                array_map('strval', array_filter((array) $request->input('cfops', []), fn ($v) => $v !== null)),
+                $request->input('natureza'),
+                $request->input('observacao'),
+            );
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->to(route('app.entradas-nfe.show', $entrada) . '#nota-dev-' . $dev->id)
+                ->withInput()->with('error', $e->getMessage())->with('abrir_nota_devolucao', $dev->id);
+        }
+
+        $volta = redirect()->to(route('app.entradas-nfe.show', $entrada) . '#nota-dev-' . $dev->id);
+
+        return match ($nota->status->value) {
+            'autorizada' => $volta->with('success', "Nota de devolução autorizada: NF-e nº {$nota->numero}."),
+            'pendente'   => $volta->with('success', 'Nota de devolução enviada. A SEFAZ responde em instantes; a situação aparece aqui sozinha (ou clique em Atualizar).'),
+            default      => $volta->withInput()->with('abrir_nota_devolucao', $dev->id)
+                ->with('error', 'A nota de devolução foi recusada: ' . $nota->focus_mensagem . ' Corrija e emita de novo.'),
+        };
     }
 
     /** Estorno da devolução ao fornecedor (24/11/2026): mercadoria volta ao estoque e as parcelas voltam como estavam. */
@@ -204,6 +273,12 @@ class EntradaNFeController extends Controller
         ]);
         $dev = \App\Models\NFeEntradaDevolucao::withoutGlobalScopes()
             ->where('nfe_entrada_id', $entrada->id)->findOrFail($devolucao);
+        // Nota de devolução autorizada (ou na SEFAZ) segura o estorno: cancele a nota antes (30/11/2026)
+        if ($viva = $dev->notaViva()) {
+            return back()->with('error', $viva->status->value === 'autorizada'
+                ? "A devolução nº {$dev->numero} tem a NF-e de devolução nº {$viva->numero} autorizada. Cancele a nota antes de estornar (Fiscal → Notas Fiscais)."
+                : "A nota da devolução nº {$dev->numero} ainda está na SEFAZ. Espere a resposta antes de estornar.");
+        }
         if (! empty($dev->contas_ajustadas) && ! CheckPermission::canUser(auth()->user(), 'financeiro', 'editar')) {
             return back()->with('error', 'Esta devolução abateu contas a pagar. Peça a quem cuida do financeiro (dono ou financeiro) para estornar.');
         }
