@@ -11294,7 +11294,7 @@ Pedido do Dennis: "revise todo o processo e os testes e refaça" → 5 pontos ac
 
 ---
 
-## NF-e de venda para cliente com inscrição estadual: rejeição 685 (30/11/2026) — branch `nfe-tributos-contribuinte-30nov`, NÃO está em produção
+## NF-e de venda para cliente com inscrição estadual: rejeição 685 (30/11/2026) — branch `nfe-tributos-contribuinte-30nov`, EM PRODUÇÃO desde 30/11 16:27 BRT
 
 **O que aconteceu:** DK, venda 453613 (R$ 1.700,00, cliente PJ de Teresina **com IE**), nota 264 recusada pela SEFAZ:
 "Rejeição 685: Total do Valor Aproximado dos Tributos difere do somatório dos itens". Não tem relação com a subida da nota de
@@ -11316,3 +11316,14 @@ não põe o valor nos itens — o total ia sozinho e a SEFAZ compara com a soma 
 - **Armadilha 134. `valor_total_tributos` no total sem valor nos itens = rejeição 685.** Quem preenche os itens é a Focus, e só
   na venda a consumidor final. Qualquer nota para contribuinte (inclusive a de devolução, que nunca mandou) vai sem esse campo.
 
+**Deploy — EM PRODUÇÃO 30/11/2026 16:27 BRT (ordem do Dennis: "Sim, pode subir")**
+- Antes: `NFeService.php` do contêiner conferido por md5 = `main` (`5528974`). Backup em
+  `/home/ubuntu/erp-backups/pre-nfe-tributos-20261130/` (`arquivos/`, `lista.txt`, `md5-antes.txt`) + foto
+  `erp-com-app:pre-nfe-tributos-20261130`. Sem migration, sem cache de rota/view.
+- `git archive HEAD app/Services/FocusNFe/NFeService.php | tar -x` no contêiner (commit `d9e6b77`) → md5 conferido →
+  `chown www-data` → `php -l` → `kill -USR2 32` → `queue:restart` (a NF-e é emitida pelo `EmitirNFeJob`, nos `queue:work`).
+- Conferido em produção, sem emitir: a nota da venda 453613 (contribuinte) é montada **sem** `valor_total_tributos`; a da venda
+  453486 (consumidor final, NF 1457) segue **com**. `/login` 200, nenhum erro novo no log.
+- **A nota 264 (recusada) fica no histórico; a NF-e da venda 453613 sai emitindo de novo pela tela da venda** — quem emite é a DK.
+- **Rollback:** extrair `arquivos/` do backup por cima de `/var/www` → USR2 + `queue:restart`.
+- **Git:** produção = branch `nfe-tributos-contribuinte-30nov` (no GitHub); a `main` segue em `5528974` até o Dennis mandar juntar.
