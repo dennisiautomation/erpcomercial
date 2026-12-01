@@ -11444,3 +11444,14 @@ ao cancelar a troca, com escolha do estoque) e `Pos/PosCupomService.php` (20/11 
 3. Caixa do Marcelo aberto desde 03/09 na Loja Dirceu.
 4. **Cópia diária do banco do ERP sai VAZIA desde 29/10** (`~/erp-backups/diario/*.sql.gz` com 20 bytes; `backup.log`: "Access
    denied for user 'root'"). Fora desta entrega; as cópias antes de cada deploy são as únicas válidas do período.
+
+### Vídeo de manual para o cliente (01/12, pedido do Dennis: "cria um manual de como realizar para eu enviar para o cliente, manual em vídeo")
+- Projeto `/home/ubuntu/video-tutorial/erp-cancelar-venda/` (mesma base dos vídeos de 24 e 30/11): 8 cenas, voz Paulo Radames em
+  velocidade normal, tom de explicação, ~1min50. Saída em `saida/cancelar-venda-de-outro-dia.mp4` (1080p) e `-leve.mp4` (720p).
+- Roteiro: o que mudou → o X na lista de vendas e o botão no alto da venda → a janela e o aviso do caixa já fechado → a pergunta do
+  dinheiro (não = lançada errada; sim = escolhe o caixa aberto) → motivo e confirmar → venda cancelada com data, nome e motivo →
+  a linha "Canceladas depois do fechamento" no caixa do dia → três lembretes (PIX/cartão não são estornados pelo sistema, comissão
+  cancelada junto, dono ou gerente — gerente até 30 dias).
+- Telas gravadas num ERP descartável (`erp-teste-cancelar-01dez-*`, já desligado) com o seed demo e o cenário de
+  `dados-video.php` (venda 128 lançada em dobro num caixa fechado três dias antes). Nenhum dado de cliente.
+- O envio ao cliente é do Dennis.
