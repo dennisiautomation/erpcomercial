@@ -98,6 +98,7 @@
                 <option value="">Todos</option>
                 <option value="pendente" {{ request('status') === 'pendente' ? 'selected' : '' }}>Pendente</option>
                 <option value="paga" {{ request('status') === 'paga' ? 'selected' : '' }}>Paga</option>
+                <option value="cancelada" {{ request('status') === 'cancelada' ? 'selected' : '' }}>Cancelada (venda cancelada)</option>
             </select>
         </div>
         <div class="col-md-2">

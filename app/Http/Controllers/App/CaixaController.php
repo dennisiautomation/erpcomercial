@@ -32,6 +32,10 @@ class CaixaController extends Controller
         // Venda cancelada devolve pelo estorno, na mesma forma: a conferência
         // de cada forma (e o dinheiro da gaveta) enxerga só o líquido.
         $estornos = $movs->where('tipo', TipoMovimentacaoCaixa::Estorno);
+        // Cancelada DEPOIS do fechamento (01/12/2026): abate do total vendido (o caixa
+        // passa a bater com os relatórios), mas fica fora da conta da gaveta — o
+        // esperado e o contado do dia do fechamento não mudam. Vai em linha própria.
+        $estornosPos = $estornos->filter(fn ($mov) => (bool) $mov->apos_fechamento);
         // Linha de forma (14/11/2026, FormaPagamentoService::chaveDoPagamento): forma
         // CRIADA pelo lojista tem linha própria; as do sistema seguem pelo código.
         // A gaveta fecha pelo CÓDIGO: toda linha que é dinheiro soma no esperado.
@@ -62,7 +66,14 @@ class CaixaController extends Controller
             ->filter(fn ($valor) => abs($valor) >= 0.005)
             ->sortDesc();
 
-        $vendasDinheiro = round((float) $porForma->filter(fn ($v, $l) => ($codigoDaLinha[$l] ?? $l) === 'dinheiro')->sum(), 2);
+        $estornosPosPorForma = $estornosPos
+            ->groupBy($linha)
+            ->map(fn ($grupo) => round((float) $grupo->sum('valor'), 2))
+            ->sortDesc();
+        $estornosPosDinheiro = (float) $estornosPosPorForma->filter(fn ($v, $l) => ($codigoDaLinha[$l] ?? $l) === 'dinheiro')->sum();
+
+        // Dinheiro da GAVETA: líquido só do que foi cancelado com o caixa aberto.
+        $vendasDinheiro = round((float) $porForma->filter(fn ($v, $l) => ($codigoDaLinha[$l] ?? $l) === 'dinheiro')->sum() + $estornosPosDinheiro, 2);
 
         // Fiado pago no caixa (16/11/2026): entra na forma em que o cliente pagou.
         // Não é venda (a venda entrou no dia, na linha do fiado): fica à parte e
@@ -76,7 +87,7 @@ class CaixaController extends Controller
         // Nome de cada linha (o configurado hoje; forma excluída usa o nome gravado)
         $svc = app(\App\Services\FormaPagamentoService::class);
         $rotulos = [];
-        foreach ($porForma->keys()->merge($recebimentosPorForma->keys())->merge(array_keys($caixa->conferencia ?? []))->merge(['pix', 'cartao_debito', 'cartao_credito'])->unique() as $l) {
+        foreach ($porForma->keys()->merge($estornosPosPorForma->keys())->merge($recebimentosPorForma->keys())->merge(array_keys($caixa->conferencia ?? []))->merge(['pix', 'cartao_debito', 'cartao_credito'])->unique() as $l) {
             $rotulos[$l] = $svc->rotuloDaChave((int) $caixa->empresa_id, (string) $l, $nomeGravado[$l] ?? null);
         }
         $suprimentos = (float) $movs->where('tipo', TipoMovimentacaoCaixa::Suprimento)->sum('valor');
@@ -99,7 +110,10 @@ class CaixaController extends Controller
         return [
             'abertura'          => $abertura,
             'vendas'            => round((float) $vendas->sum('valor') - (float) $estornos->sum('valor'), 2),
-            'estornos'          => round((float) $estornos->sum('valor'), 2),
+            // Canceladas com o caixa aberto / depois de fechado (as duas já abatidas de 'vendas')
+            'estornos'          => round((float) $estornos->sum('valor') - (float) $estornosPos->sum('valor'), 2),
+            'estornos_pos_fechamento' => round((float) $estornosPos->sum('valor'), 2),
+            'estornos_pos_por_forma'  => $estornosPosPorForma,
             'vendas_dinheiro'   => $vendasDinheiro,
             'vendas_por_forma'  => $porForma,
             'rotulos_forma'     => $rotulos,        // linha de forma → nome (14/11/2026)

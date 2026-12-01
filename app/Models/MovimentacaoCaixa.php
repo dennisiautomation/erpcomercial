@@ -26,6 +26,7 @@ class MovimentacaoCaixa extends Model
         'forma_chave',   // botão configurado que gerou (14/11/2026)
         'forma_nome',
         'descricao',
+        'apos_fechamento', // estorno lançado depois do caixa fechado (01/12/2026)
         'user_id',
     ];
 
@@ -60,6 +61,7 @@ class MovimentacaoCaixa extends Model
         return [
             'tipo' => TipoMovimentacaoCaixa::class,
             'valor' => 'decimal:2',
+            'apos_fechamento' => 'boolean',
         ];
     }
 

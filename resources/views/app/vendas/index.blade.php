@@ -250,15 +250,11 @@
                                 <a href="{{ route('app.vendas.show', $venda) }}" class="btn btn-outline-primary" title="Visualizar">
                                     <i class="bi bi-eye"></i>
                                 </a>
-                                @if($venda->status->value === 'concluida')
-                                    <form method="POST" action="{{ route('app.vendas.destroy', $venda) }}" class="d-inline"
-                                          data-confirm="Cancelar esta venda? O estoque volta e o valor sai do caixa na mesma forma de pagamento. Devolva o dinheiro ao cliente; PIX e cartão, estorne no banco ou na maquininha.">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-outline-danger" title="Cancelar venda">
-                                            <i class="bi bi-x-circle"></i>
-                                        </button>
-                                    </form>
+                                {{-- Cancelar pede motivo (01/12/2026): abre a janela na tela da venda; só dono/gerente --}}
+                                @if($venda->status->value === 'concluida' && \App\Http\Middleware\CheckPermission::canUser(auth()->user(), 'vendas', 'excluir'))
+                                    <a href="{{ route('app.vendas.show', ['venda' => $venda->id, 'cancelar' => 1]) }}" class="btn btn-outline-danger" title="Cancelar venda">
+                                        <i class="bi bi-x-circle"></i>
+                                    </a>
                                 @endif
                             </div>
                         </td>

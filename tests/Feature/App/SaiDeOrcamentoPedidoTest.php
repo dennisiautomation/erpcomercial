@@ -104,7 +104,7 @@ class SaiDeOrcamentoPedidoTest extends TestCase
 
         // Cancelar a venda do pedido devolve para São Luís, não para o Principal
         $venda = Venda::withoutGlobalScopes()->where('pedido_id', $pedido->id)->firstOrFail();
-        $this->eu()->delete(route('app.vendas.destroy', $venda))->assertSessionHas('success');
+        $this->eu()->delete(route('app.vendas.destroy', $venda), ['motivo' => 'Cancelamento de teste'])->assertSessionHas('success');
         $this->assertEquals(10.0, SaldoEstoque::noEstoque($this->saoLuis->id, $this->produto->id));
         $this->assertEquals(10.0, SaldoEstoque::noEstoque($this->principal, $this->produto->id));
     }

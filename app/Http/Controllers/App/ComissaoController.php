@@ -55,7 +55,9 @@ class ComissaoController extends Controller
             ->whereYear('pago_em', now()->year)
             ->sum('valor_comissao');
 
+        // Comissão de venda cancelada (01/12/2026) fica na lista, marcada, e fora das somas
         $totalMes = Comissao::where('empresa_id', $empresaId)
+            ->where('status', '!=', 'cancelada')
             ->whereMonth('created_at', now()->month)
             ->whereYear('created_at', now()->year)
             ->sum('valor_comissao');
@@ -70,6 +72,7 @@ class ComissaoController extends Controller
 
         // Subtotal de comissão por loja no mês corrente
         $porLoja = Comissao::where('empresa_id', $empresaId)
+            ->where('status', '!=', 'cancelada')
             ->whereMonth('created_at', now()->month)
             ->whereYear('created_at', now()->year)
             ->selectRaw('unidade_id, SUM(valor_comissao) as total')
@@ -89,6 +92,7 @@ class ComissaoController extends Controller
         $dataFim = $request->input('data_fim', Carbon::now()->endOfMonth()->format('Y-m-d'));
 
         $relatorio = Comissao::where('empresa_id', $empresaId)
+            ->where('status', '!=', 'cancelada') // venda cancelada não entra no relatório
             ->whereDate('created_at', '>=', $dataInicio)
             ->whereDate('created_at', '<=', $dataFim)
             ->with(['vendedor', 'venda.itens.produto.categoria'])

@@ -141,6 +141,10 @@
 @if(($resumo['estornos'] ?? 0) > 0)
     <div class="row"><span>Vendas canceladas (já abatidas)</span><span class="v">{{ $brl($resumo['estornos']) }}</span></div>
 @endif
+@if(($resumo['estornos_pos_fechamento'] ?? 0) > 0)
+    <div class="row"><span>Canceladas depois do fechamento</span><span class="v">{{ $brl($resumo['estornos_pos_fechamento']) }}</span></div>
+    <div class="row"><span>(já abatidas do total vendido; a gaveta é a do dia)</span><span class="v"></span></div>
+@endif
 
 <hr class="double">
 <div class="destaque">

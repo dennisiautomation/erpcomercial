@@ -138,7 +138,7 @@ class PedidoCaixaImpressaoTest extends TestCase
         $venda = Venda::withoutGlobalScopes()->where('pedido_id', $pedido->id)->firstOrFail();
 
         $this->actingAsUser($dono, $this->unidade)
-            ->delete(route('app.vendas.destroy', $venda))
+            ->delete(route('app.vendas.destroy', $venda), ['motivo' => 'Cancelamento de teste'])
             ->assertSessionHas('success');
 
         $estorno = MovimentacaoCaixa::withoutGlobalScopes()

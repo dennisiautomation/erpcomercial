@@ -562,7 +562,10 @@ class TrocaService
                     throw new \DomainException("A venda nova #{$vendaNova->numero} desta troca já tem outra troca/devolução registrada. Cancele essa primeiro.");
                 }
                 $vendaNova->load('itens');
-                app(VendaCancelamentoService::class)->cancelar($vendaNova, (int) $user->id, true);
+                // 01/12/2026: a venda nova guarda quem/quando/motivo. Sem `sem_abrir_caixa`: segue a regra do caixa aberto.
+                app(VendaCancelamentoService::class)->cancelar($vendaNova, (int) $user->id, true, false, [
+                    'motivo' => "Cancelamento de {$rotulo}: {$motivo}",
+                ]);
             }
 
             // Caixa que recebe o dinheiro de volta (só se houver dinheiro a repor)

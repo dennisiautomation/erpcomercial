@@ -11327,3 +11327,95 @@ não põe o valor nos itens — o total ia sozinho e a SEFAZ compara com a soma 
 - **A nota 264 (recusada) fica no histórico; a NF-e da venda 453613 sai emitindo de novo pela tela da venda** — quem emite é a DK.
 - **Rollback:** extrair `arquivos/` do backup por cima de `/var/www` → USR2 + `queue:restart`.
 - **Git:** branch `nfe-tributos-contribuinte-30nov` levada à `main` por avanço rápido e enviada ao GitHub em 30/11 (ordem do Dennis: "Sim, main e GitHub") → `main` = GitHub = produção.
+
+## Cancelar venda antiga sem abrir caixa (01/12/2026) — branch `cancelar-venda-antiga-01dez`, NÃO em produção (aguarda a ordem do deploy)
+
+**Pedido (Marcelo, gerente da MISS MERLINDA, via Dennis em 01/12):** "cancelar vendas antigas sem precisar abrir o caixa novamente
+(…) gerente e dono podem cancelar venda antiga e já volta para o estoque e arruma o caixa e os valores no dashboard e relatórios".
+Plano aprovado pelo Dennis em 01/12 ("Sim, pode fazer"), com as cinco recomendações.
+
+**Como era:** gerente e dono já cancelavam venda de qualquer data (`permission:vendas` + DELETE = `excluir`; vendedor e caixa não).
+Estoque, dashboard e relatórios já se acertavam (leem `vendas.status`). A trava era a regra de 24/09: caixa da venda fechado ⇒ o
+estorno ia para o caixa ABERTO de quem cancela, na mesma loja; sem caixa aberto, recusava. O Marcelo (6 lojas) mantinha um caixa
+próprio aberto desde 03/09 na Loja Dirceu só para isso (estorno de PIX R$ 240 em 17/10 14:08 BRT). Furos achados no levantamento:
+comissão do vendedor seguia "pendente" na venda cancelada; não havia motivo, e quem/quando só na auditoria; parcela de crediário já
+recebida era cancelada junto, sem aviso.
+
+**Onde cada coisa vive:** a regra inteira está em `App\Services\VendaCancelamentoService`; a tela de Vendas (`VendaController::destroy`)
+é a única que pede o modo novo; o caixa só aprende a mostrar (`CaixaController::resumoCaixa`).
+
+### O que mudou
+- **Migration `2026_12_01_100000_cancelar_venda_antiga` (só acrescenta):** `vendas.cancelada_em`, `cancelada_por` (FK users),
+  `cancelamento_motivo` (500); `movimentacoes_caixa.apos_fechamento` (bool, padrão 0). `down()` se recusa se já houver estorno marcado.
+  Vendas canceladas antes desta entrega ficam com os três campos vazios (a tela mostra só "Venda Cancelada").
+- **`VendaCancelamentoService::cancelar(..., array $opcoes = [])`** — `motivo`, `sem_abrir_caixa`, `dinheiro_da_gaveta`, `caixa_gaveta_id`;
+  devolve um resumo (`apos_fechamento`, `caixa_venda`, `caixa_gaveta`, `valor_gaveta`, `comissao_cancelada`, `comissao_paga`).
+  - Caixa da venda **aberto**: estorna nele, como sempre.
+  - Caixa **fechado** e `sem_abrir_caixa`: o estorno fica **no caixa do dia da venda**, com `apos_fechamento = 1` e a descrição
+    "Cancelamento Venda #N — depois do fechamento do caixa". Nenhum caixa de hoje é mexido.
+  - Só o **dinheiro em espécie** pode sair de um caixa aberto, e só se `dinheiro_da_gaveta = true`: o caixa escolhido na tela
+    (`caixa_gaveta_id`, tem de estar aberto na loja DA VENDA); sem escolha, o de quem cancela; sem esse, o único aberto da loja.
+    Venda com dinheiro e caixa fechado **exige a resposta** (sim/não) — sem ela, recusa.
+  - Sem `sem_abrir_caixa` (cancelar troca pelo `TrocaService`, app da maquininha) vale a regra de 24/09, sem mudança.
+  - **Comissão:** a `pendente` vira `cancelada` (o status já existia no enum e nunca era usado); a `paga` fica, e o resumo devolve o valor.
+  - **Parcela já recebida** (`parcelaRecebidaDepois`): conta a receber da venda em `crediario`/`boleto` com `valor_pago > 0` paga depois
+    do dia da venda (ou alterada mais de 2 min depois de criada) ⇒ recusa e manda para "Trocar / Devolver". A conta que nasce paga no
+    ato não bloqueia. A trava do fiado pago no caixa (16/11) continua antes desta.
+  - **Limite** (`foraDoLimite`, `LIMITE_DIAS = 30`): dono e admin cancelam venda de qualquer data; os demais, até 30 dias da venda.
+  - Grava `cancelada_em`, `cancelada_por`, `cancelamento_motivo` em TODO cancelamento (inclusive troca e maquininha).
+- **`VendaController::destroy`:** motivo obrigatório (≥ 5 letras) para todos; aplica o limite; liga `sem_abrir_caixa` para quem tem
+  `vendas,excluir`; a mensagem de sucesso diz em que caixa ficou, quanto saiu da gaveta e a comissão paga a acertar. O
+  `PosVendaController::cancelar` marca `cancelamento_pela_maquininha` no request antes de chamar o `destroy` (lá não muda nada: o app já
+  mandava motivo e não pergunta da gaveta).
+- **`CaixaController::resumoCaixa`:** o estorno `apos_fechamento` **abate** `vendas` e `vendas_por_forma` (o caixa do dia passa a bater
+  com os relatórios) e **não entra** em `vendas_dinheiro` nem em `esperado_dinheiro` (a conta da gaveta fica a do dia). Chaves novas:
+  `estornos_pos_fechamento`, `estornos_pos_por_forma`; `estornos` passa a ser só o cancelado com o caixa aberto. `valor_esperado`,
+  `valor_fechamento` e `conferencia` gravados no fechamento não são tocados.
+- **Telas:** `vendas/show` — o botão abre a janela `#modalCancelarVenda` (motivo, aviso do caixa fechado, pergunta da gaveta com a lista
+  dos caixas abertos da loja, aviso de nota fora do prazo e de comissão já paga); só aparece para quem tem `vendas,excluir` (antes o
+  vendedor via o botão e levava 403); passado o limite, botão desligado com a explicação; a venda cancelada mostra quando, quem e o
+  motivo. `vendas/index` — o X deixa de cancelar direto e leva à janela (`?cancelar=1`). `caixa/show` e `caixa/comprovante` — linha
+  "Canceladas depois do fechamento". `comissoes/index` — filtro "Cancelada"; somas do mês e relatório sem as canceladas.
+
+### O que NÃO muda (riscos que continuam)
+- **Cartão, PIX e loja online:** o sistema não devolve dinheiro a ninguém; a janela avisa para estornar no banco ou na maquininha.
+- **Nota fiscal:** NFC-e fora dos 30 min — cancela só a venda, a nota segue valendo, "avise o contador" (regra de 05/11). NF-e
+  autorizada continua bloqueando (o caminho é a devolução).
+- **Dinheiro que saiu de outro caixa:** o estorno fica no caixa de onde o dinheiro saiu (negativo lá); o caixa do dia mantém a entrada.
+  É a mesma conta de 24/09.
+- Venda que veio de pedido ou de OS: o pedido/OS de origem não muda de situação (como antes).
+
+### Armadilhas
+- **133. Formulário com `@method('DELETE')` dispara a pergunta genérica "Confirmar exclusão" do `erp-core.js`.** Quando o formulário já
+  é a confirmação (janela com campos), marcar `data-erp-confirmed="1"` no `<form>`.
+- **134. Quem somar estorno de caixa tem de olhar `apos_fechamento`.** Ele abate o vendido, nunca a gaveta. Apagar a coluna ou ignorá-la
+  muda o esperado de caixas já conferidos.
+- **135. `vendas.created_at` (e todo `timestamp` do Laravel) está em horário de Brasília**, não UTC (`APP_TIMEZONE=America/Sao_Paulo`);
+  o `NOW()` do MySQL é que está em UTC. Não aplicar `CONVERT_TZ` ao ler.
+- **136. `php artisan serve` com a imagem de produção guarda o código em memória (opcache sem conferir data):** depois de editar um
+  arquivo, reiniciar o container de teste — senão a tela testada é a antiga.
+
+### Validação (ambiente descartável `erp-teste-cancelar-01dez-*`: MySQL e pgvector em memória na rede da homologação, sem tocar nos bancos dela)
+- `scripts/validar-cancelar-venda-antiga-01dez.sh` (roda `tests/Feature/App/CancelarVendaAntigaTest.php`, 22 cenários, e imprime ✅/❌):
+  **antes (`main` 55fe974) 6 ✅ / 16 ❌ → depois 22 ✅ / 0 ❌**. Os 6 que já passavam são as travas que não podiam mudar (vendedor não
+  cancela, caixa aberto estorna nele, regra antiga da troca/maquininha, recusas).
+- `scripts/validar-cancelar-venda-antiga-01dez.browser.mjs` (navegador, seed demo, cenário montado pelo roteiro): **36 ✅ / 0 ❌, 2 rodadas** —
+  da lista para a janela, pergunta da gaveta, venda mista (dinheiro sai do caixa aberto, PIX fica no caixa do dia), comissão já paga,
+  venda lançada errada, caixa do dia e comprovante, comissões, celular 390 px, vendedor sem botão, limite de 30 dias, console sem erro.
+- PHPUnit, suíte inteira: **574 testes, só as 2 falhas antigas** (`LoginTest::test_oito_senhas_erradas_travam_o_email`,
+  `PdvTest::test_caixa_fechamento_calculates_correctly`). Seis chamadas em 4 testes antigos (Cafeteria, PedidoCaixaImpressao,
+  PedidoPagamentoDividido, SaiDeOrcamentoPedido) cancelavam venda sem motivo e passaram a mandar o motivo.
+- Lint: `php -l` nos arquivos alterados e nas 319 views compiladas, 0 erro.
+- **Não testado:** venda com NFC-e/NF-e de verdade (a regra fiscal não foi tocada); cancelamento pelo app da maquininha num aparelho
+  (coberto só pelo `PosApiTest`); dados reais de produção.
+
+### Acerto do passado (NÃO executado)
+`scripts/acertar-comissoes-vendas-canceladas-01dez.sh` lista (padrão) ou, com `APLICAR=1`, marca como `cancelada` as comissões
+pendentes de vendas já canceladas, guardando antes as linhas em `~/erp-backups/`. Lista de 01/12 em produção: **137 comissões,
+R$ 1.029,65** — MISS MERLINDA 86 (R$ 732,65), STILO VINTE 22 (R$ 82,65), DK 10 (R$ 50,35), N S BORBA 10 (R$ 65,48), DONA DOURO 8
+(R$ 91,02), ia365 1 (R$ 7,50). (O levantamento falou em 139 / R$ 1.264,65: contava 2 comissões já apagadas da N S BORBA.)
+Fica também para decidir: o caixa do Marcelo aberto desde 03/09 na Loja Dirceu (só a abertura e o estorno de R$ 240 no PIX).
+
+### Para publicar (quando o Dennis mandar)
+8 arquivos de `app/`, 5 views, 1 migration aditiva (`migrate --force`), `view:cache`, USR2. Antes: `docker tag` da imagem no ar e cópia
+do banco. Rollback: voltar os arquivos; as colunas novas podem ficar (não atrapalham o código antigo).

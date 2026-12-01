@@ -111,6 +111,18 @@
                 <span class="text-muted">R$ {{ number_format($resumo['estornos'], 2, ',', '.') }}</span>
             </div>
             @endif
+            {{-- Cancelada depois do caixa fechado (01/12/2026): abate do vendido, não mexe na gaveta do dia --}}
+            @if(($resumo['estornos_pos_fechamento'] ?? 0) > 0)
+            <div class="d-flex justify-content-between">
+                <span class="text-muted">Canceladas depois do fechamento</span>
+                <span class="text-muted text-nowrap">R$ {{ number_format($resumo['estornos_pos_fechamento'], 2, ',', '.') }}</span>
+            </div>
+            <small class="text-muted d-block">
+                Já abatidas das vendas:
+                @foreach($resumo['estornos_pos_por_forma'] as $forma => $valor){{ $loop->first ? '' : ' · ' }}{{ $resumo['rotulos_forma'][$forma] ?? ucfirst($forma) }} R$ {{ number_format($valor, 2, ',', '.') }}@endforeach.
+                O esperado e o contado da gaveta são os do dia do fechamento e não mudam.
+            </small>
+            @endif
 
             {{-- Desconto e acréscimo não são movimentação de caixa: vêm da venda.
                  Sem eles não dá para explicar a diferença entre a etiqueta do

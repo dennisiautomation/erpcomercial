@@ -288,6 +288,8 @@ class PosVendaController extends Controller
             }
         }
 
+        // O app não pergunta sobre a gaveta: aqui vale a regra de 24/09 (caixa aberto de quem cancela).
+        $request->attributes->set('cancelamento_pela_maquininha', true);
         $resp = app(VendaController::class)->destroy($request, $venda);
         $erro = session()->get('error');
         $venda->refresh();

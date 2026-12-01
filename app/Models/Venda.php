@@ -95,7 +95,7 @@ class Venda extends Model
 
     use HasFactory, SoftDeletes, BelongsToEmpresa, BelongsToUnidade, AuditableModel;
 
-    protected $auditFields = ['status', 'total', 'cliente_id', 'vendedor_id', 'cancelamento_motivo', 'canceled_at'];
+    protected $auditFields = ['status', 'total', 'cliente_id', 'vendedor_id', 'cancelamento_motivo', 'cancelada_em', 'cancelada_por'];
 
     protected $fillable = [
         'empresa_id',
@@ -114,6 +114,10 @@ class Venda extends Model
         'pagamento_detalhes',
         'troco',
         'status',
+        // Cancelamento (01/12/2026): quem, quando e por quê
+        'cancelada_em',
+        'cancelada_por',
+        'cancelamento_motivo',
         'tipo',
         'canal',
         'observacoes',
@@ -123,6 +127,7 @@ class Venda extends Model
     {
         return [
             'status' => StatusVenda::class,
+            'cancelada_em' => 'datetime',
             'canal' => CanalVenda::class,
             'pagamento_detalhes' => 'array',
             'subtotal' => 'decimal:2',
@@ -170,6 +175,12 @@ class Venda extends Model
     public function devolucoes(): HasMany
     {
         return $this->hasMany(Devolucao::class);
+    }
+
+    /** Quem cancelou a venda (01/12/2026). */
+    public function canceladaPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelada_por');
     }
 
     public function comissoes(): HasMany

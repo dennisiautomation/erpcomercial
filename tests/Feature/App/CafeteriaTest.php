@@ -190,7 +190,7 @@ class CafeteriaTest extends TestCase
 
         $this->actingAsUser($dono, $this->unidade)
             ->withSession(['caixa_id' => $caixa->id])
-            ->delete(route('app.vendas.destroy', $venda))
+            ->delete(route('app.vendas.destroy', $venda), ['motivo' => 'Cancelamento de teste'])
             ->assertSessionHas('success');
 
         $this->assertEqualsWithDelta(2, $this->saldo($c['cafe']), 0.0001);
@@ -442,7 +442,7 @@ class CafeteriaTest extends TestCase
         $venda = Venda::withoutGlobalScopes()->latest('id')->firstOrFail();
         $this->assertNotEmpty($venda->itens()->first()->baixa_componentes);
 
-        $this->actingAsUser($dono, $this->unidade)->delete(route('app.vendas.destroy', $venda))->assertSessionHas('success');
+        $this->actingAsUser($dono, $this->unidade)->delete(route('app.vendas.destroy', $venda), ['motivo' => 'Cancelamento de teste'])->assertSessionHas('success');
         $this->assertEqualsWithDelta(100, $this->saldo($c['copo']), 0.0001);
         $this->assertSame(0, EstoqueMovimentacao::withoutGlobalScopes()->where('produto_id', $c['capu']->id)->count());
     }
@@ -470,7 +470,7 @@ class CafeteriaTest extends TestCase
         $venda = Venda::withoutGlobalScopes()->where('pedido_id', $pedido->id)->firstOrFail();
         $this->assertCount(3, $venda->itens()->first()->baixa_componentes);
 
-        $this->actingAsUser($dono, $this->unidade)->delete(route('app.vendas.destroy', $venda))->assertSessionHas('success');
+        $this->actingAsUser($dono, $this->unidade)->delete(route('app.vendas.destroy', $venda), ['motivo' => 'Cancelamento de teste'])->assertSessionHas('success');
         $this->assertEqualsWithDelta(100, $this->saldo($c['copo']), 0.0001);
         $this->assertSame(0, EstoqueMovimentacao::withoutGlobalScopes()->where('produto_id', $c['capu']->id)->count());
     }

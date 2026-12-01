@@ -25,17 +25,18 @@
                 <i class="bi bi-arrow-repeat me-1"></i> Trocar / Devolver
             </a>
         @endif
-        @if($venda->status->value === 'concluida')
-            @php $notaVencida = \App\Services\VendaCancelamentoService::notaForaDoPrazo($venda); @endphp
-            <form method="POST" action="{{ route('app.vendas.destroy', $venda) }}"
-                  data-confirm="@if($notaVencida)O cupom (NFC-e nº {{ $notaVencida->numero }}) NÃO pode mais ser cancelado: passou do prazo de {{ \App\Services\VendaCancelamentoService::PRAZO_CANCELAMENTO_NFCE_MIN }} minutos da SEFAZ. Se continuar, só a VENDA será cancelada (estoque volta, valor estornado do caixa) e a nota continua válida na SEFAZ — avise o contador. Cancelar a venda mesmo assim?@else Cancelar esta venda? O estoque sera revertido, as contas a receber serao canceladas e o valor sai do caixa na mesma forma de pagamento (vale volta ao saldo). Devolva o dinheiro ao cliente; PIX e cartão, estorne no banco ou na maquininha.@endif">
-                @csrf
-                @method('DELETE')
-                @if($notaVencida)<input type="hidden" name="ignorar_nota_vencida" value="1">@endif
-                <button type="submit" class="btn btn-danger">
+        {{-- Cancelar (01/12/2026): janela com motivo; só dono/gerente veem o botão --}}
+        @if($venda->status->value === 'concluida' && $cancelamento['pode'])
+            @if($cancelamento['fora_do_limite'])
+                <button type="button" class="btn btn-outline-danger" disabled
+                        title="Venda com mais de {{ $cancelamento['limite_dias'] }} dias: só o dono cancela. Para devolver peças, use Trocar / Devolver.">
                     <i class="bi bi-x-circle me-1"></i> Cancelar Venda
                 </button>
-            </form>
+            @else
+                <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#modalCancelarVenda">
+                    <i class="bi bi-x-circle me-1"></i> Cancelar Venda
+                </button>
+            @endif
         @endif
         <button type="button" class="btn btn-outline-dark" onclick="imprimirRecibo()">
             <i class="bi bi-receipt me-1"></i> Recibo
@@ -54,6 +55,12 @@
         <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
         <div>
             <strong>Venda Cancelada.</strong> Esta venda foi cancelada. O estoque foi revertido e as contas a receber foram canceladas.
+            @if($venda->cancelada_em)
+                <div class="mt-1">
+                    Cancelada em {{ $venda->cancelada_em->format('d/m/Y H:i') }}@if($venda->canceladaPor) por <strong>{{ $venda->canceladaPor->name }}</strong>@endif.
+                    @if($venda->cancelamento_motivo)Motivo: <em>{{ $venda->cancelamento_motivo }}</em>@endif
+                </div>
+            @endif
         </div>
     </div>
 @endif
@@ -497,6 +504,112 @@
         </div>
     @endif
 </div>
+{{-- Janela de cancelar a venda (01/12/2026). O formulário já É a confirmação
+     (data-erp-confirmed pula a pergunta genérica de exclusão do erp-core.js). --}}
+@if($venda->status->value === 'concluida' && $cancelamento['pode'] && ! $cancelamento['fora_do_limite'])
+@php
+    $notaVencida = \App\Services\VendaCancelamentoService::notaForaDoPrazo($venda);
+    $cxVenda = $cancelamento['caixa'];
+    $brlC = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
+    $perguntaGaveta = $cancelamento['caixa_fechado'] && $cancelamento['valor_dinheiro'] > 0;
+@endphp
+<div class="modal fade" id="modalCancelarVenda" tabindex="-1" aria-labelledby="modalCancelarVendaLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="POST" action="{{ route('app.vendas.destroy', $venda) }}" class="modal-content" data-erp-confirmed="1">
+            @csrf
+            @method('DELETE')
+            @if($notaVencida)<input type="hidden" name="ignorar_nota_vencida" value="1">@endif
+            <div class="modal-header">
+                <h5 class="modal-title" id="modalCancelarVendaLabel"><i class="bi bi-x-circle me-1"></i>Cancelar a venda #{{ $venda->numero }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-2">
+                    O estoque volta, as contas a receber são canceladas e o valor sai do caixa na mesma forma de pagamento (vale volta ao saldo).
+                    <strong>O sistema não devolve o dinheiro ao cliente:</strong> PIX e cartão, estorne no banco ou na maquininha.
+                </p>
+
+                @if($notaVencida)
+                    <div class="alert alert-warning py-2 small">
+                        O cupom (NFC-e nº {{ $notaVencida->numero }}) <strong>não pode mais ser cancelado</strong>: passou do prazo de
+                        {{ \App\Services\VendaCancelamentoService::PRAZO_CANCELAMENTO_NFCE_MIN }} minutos da SEFAZ.
+                        Só a venda será cancelada; a nota continua valendo — avise o contador.
+                    </div>
+                @endif
+
+                @if($cancelamento['parcela_recebida'])
+                    <div class="alert alert-danger py-2 small">
+                        O cliente já pagou parcela desta venda: ela não pode ser cancelada por inteiro. Use <strong>Trocar / Devolver</strong>.
+                    </div>
+                @endif
+
+                @if($cancelamento['caixa_fechado'] && $cxVenda)
+                    <div class="alert alert-info py-2 small">
+                        <strong>O caixa desta venda já foi fechado</strong>
+                        (caixa nº {{ $cxVenda->numero_caixa }}, {{ $cxVenda->aberto_em?->format('d/m/Y') }}@if($cxVenda->operador), {{ $cxVenda->operador->name }}@endif).
+                        Você não precisa abrir caixa: o cancelamento fica registrado nesse caixa, em
+                        "Canceladas depois do fechamento". O fechamento contado naquele dia não muda.
+                    </div>
+                @endif
+
+                @if($perguntaGaveta)
+                    <fieldset class="mb-3">
+                        <legend class="form-label fs-6 mb-1">
+                            Esta venda teve <strong>{{ $brlC($cancelamento['valor_dinheiro']) }} em dinheiro</strong>.
+                            O dinheiro está sendo devolvido da gaveta agora?
+                        </legend>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="dinheiro_da_gaveta" id="gavetaNao" value="0" required>
+                            <label class="form-check-label" for="gavetaNao">
+                                <strong>Não</strong> — a venda foi lançada errada (nenhum caixa de hoje é mexido)
+                            </label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="dinheiro_da_gaveta" id="gavetaSim" value="1" required
+                                   @disabled($cancelamento['caixas_abertos']->isEmpty())>
+                            <label class="form-check-label" for="gavetaSim">
+                                <strong>Sim</strong> — estou devolvendo o dinheiro ao cliente agora
+                                @if($cancelamento['caixas_abertos']->isEmpty())
+                                    <span class="text-muted">(não há caixa aberto nesta loja)</span>
+                                @endif
+                            </label>
+                        </div>
+                        @if($cancelamento['caixas_abertos']->isNotEmpty())
+                            <div class="mt-2 ms-4 d-none" id="gavetaCaixaBloco">
+                                <label for="caixa_gaveta_id" class="form-label small mb-1">Sai da gaveta de qual caixa aberto?</label>
+                                <select name="caixa_gaveta_id" id="caixa_gaveta_id" class="form-select form-select-sm">
+                                    @foreach($cancelamento['caixas_abertos'] as $cxAberto)
+                                        <option value="{{ $cxAberto->id }}" @selected((int) $cxAberto->id === (int) ($cancelamento['meu_caixa_id'] ?? 0))>
+                                            Caixa nº {{ $cxAberto->numero_caixa }} — {{ $cxAberto->operador->name ?? 'operador' }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
+                    </fieldset>
+                @endif
+
+                @if($cancelamento['comissao_paga'] > 0)
+                    <div class="alert alert-warning py-2 small">
+                        A comissão desta venda ({{ $brlC($cancelamento['comissao_paga']) }}) <strong>já foi paga</strong> ao vendedor.
+                        O cancelamento não desfaz esse pagamento — acerte com ele.
+                    </div>
+                @endif
+
+                <label for="cancelarMotivo" class="form-label">Motivo do cancelamento</label>
+                <textarea name="motivo" id="cancelarMotivo" class="form-control" rows="2" minlength="5" maxlength="500" required
+                          placeholder="Ex.: venda lançada em dobro"></textarea>
+                <small class="text-muted d-block mt-1">Fica gravado na venda, com o seu nome e a data.</small>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Voltar</button>
+                <button type="submit" class="btn btn-danger" @disabled($cancelamento['parcela_recebida'])>Cancelar a venda</button>
+            </div>
+        </form>
+    </div>
+</div>
+@endif
+
 <!-- Iframe para impressão de recibo -->
 <iframe id="reciboFrame" style="display:none"></iframe>
 
@@ -537,6 +650,20 @@
 
 @push('scripts')
 <script>
+// Janela de cancelar: a lista de vendas chega aqui com ?cancelar=1; "Sim" mostra a escolha do caixa
+document.addEventListener('DOMContentLoaded', () => {
+    const janela = document.getElementById('modalCancelarVenda');
+    if (!janela) return;
+    const bloco = document.getElementById('gavetaCaixaBloco');
+    janela.querySelectorAll('input[name="dinheiro_da_gaveta"]').forEach((r) => r.addEventListener('change', () => {
+        if (bloco) bloco.classList.toggle('d-none', !(r.checked && r.value === '1'));
+    }));
+    janela.addEventListener('shown.bs.modal', () => document.getElementById('cancelarMotivo')?.focus());
+    if (new URLSearchParams(location.search).get('cancelar') === '1' && window.bootstrap) {
+        bootstrap.Modal.getOrCreateInstance(janela).show();
+    }
+});
+
 function imprimirRecibo() {
     const frame = document.getElementById('reciboFrame');
     const venda = @json($venda->load(['itens.produto', 'cliente', 'unidade.empresa']));

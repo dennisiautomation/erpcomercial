@@ -383,7 +383,11 @@ class VendaController extends Controller
         }
         $comissaoPaga = $venda->comissoes()->where('status', 'paga')->exists();
 
-        return view('app.vendas.show', compact('venda', 'vendedoresTroca', 'comissaoPaga'));
+        // Janela de cancelar (01/12/2026): quem pode, limite, caixa fechado, dinheiro
+        $cancelamento = \App\Services\VendaCancelamentoService::situacao($venda, auth()->user());
+        $venda->loadMissing('canceladaPor');
+
+        return view('app.vendas.show', compact('venda', 'vendedoresTroca', 'comissaoPaga', 'cancelamento'));
     }
 
     /**
@@ -471,13 +475,42 @@ class VendaController extends Controller
         return view('app.pdv.cupom-nao-fiscal', compact('venda', 'notaFiscal'));
     }
 
+    /**
+     * Cancelar venda. Desde 01/12/2026: motivo obrigatório, limite de dias para quem não
+     * é dono, e — só por esta tela, que é de dono/gerente — a venda de caixa já fechado
+     * é cancelada sem abrir caixa (regra em VendaCancelamentoService). O app da maquininha
+     * chama este método marcando `cancelamento_pela_maquininha`: lá segue a regra antiga.
+     */
     public function destroy(Request $request, Venda $venda)
     {
+        $user = $request->user() ?? auth()->user();
+        $servico = app(\App\Services\VendaCancelamentoService::class);
+
+        $motivo = trim((string) $request->input('motivo'));
+        if (mb_strlen($motivo) < 5) {
+            return back()->with('error', 'Escreva o motivo do cancelamento (pelo menos 5 letras). Nada foi cancelado.');
+        }
+
+        if (\App\Services\VendaCancelamentoService::foraDoLimite($venda, $user)) {
+            return back()->with('error', 'Esta venda tem mais de ' . \App\Services\VendaCancelamentoService::LIMITE_DIAS
+                . ' dias: só o dono cancela. Para devolver peças de venda antiga, use "Trocar / Devolver".');
+        }
+
+        $opcoes = ['motivo' => $motivo];
+        if (! $request->attributes->get('cancelamento_pela_maquininha')
+            && \App\Http\Middleware\CheckPermission::canUser($user, 'vendas', 'excluir')) {
+            $opcoes['sem_abrir_caixa'] = true;
+            $opcoes['dinheiro_da_gaveta'] = in_array((string) $request->input('dinheiro_da_gaveta'), ['0', '1'], true)
+                ? $request->input('dinheiro_da_gaveta') === '1'
+                : null;
+            $opcoes['caixa_gaveta_id'] = (int) $request->input('caixa_gaveta_id') ?: null;
+        }
+
         $ignorarNota = $request->boolean('ignorar_nota_vencida');
         $notaVencida = $ignorarNota ? \App\Services\VendaCancelamentoService::notaForaDoPrazo($venda) : null;
 
         try {
-            app(\App\Services\VendaCancelamentoService::class)->cancelar($venda, (int) auth()->id(), false, $ignorarNota);
+            $resultado = $servico->cancelar($venda, (int) $user->id, false, $ignorarNota, $opcoes);
         } catch (\App\Services\VendaNaoCancelavelException $e) {
             // Documento fiscal vivo: leva direto para a nota (cancelar por lá primeiro)
             if ($e->nota) {
@@ -487,17 +520,31 @@ class VendaController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
+        $brl = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
+        $mensagem = 'Venda cancelada: o estoque voltou e as contas a receber foram canceladas.';
+        if ($resultado['apos_fechamento'] && $resultado['caixa_venda']) {
+            $cx = $resultado['caixa_venda'];
+            $mensagem .= ' O caixa dela já estava fechado: o cancelamento ficou registrado no caixa nº ' . $cx->numero_caixa
+                . ' de ' . $cx->aberto_em?->format('d/m/Y') . ', em "Canceladas depois do fechamento". O fechamento contado naquele dia não mudou.';
+        }
+        if ($resultado['caixa_gaveta'] && $resultado['valor_gaveta'] > 0) {
+            $mensagem .= ' ' . $brl($resultado['valor_gaveta']) . ' em dinheiro saíram do caixa nº ' . $resultado['caixa_gaveta']->numero_caixa . ', aberto hoje.';
+        }
+        if ($resultado['comissao_paga'] > 0) {
+            $mensagem .= ' Atenção: a comissão de ' . $brl($resultado['comissao_paga']) . ' desta venda já tinha sido paga — acerte com o vendedor.';
+        }
+
         if ($notaVencida) {
             activity('Venda')
                 ->performedOn($venda)
-                ->causedBy(auth()->user())
+                ->causedBy($user)
                 ->event('cancelada_nota_vencida')
                 ->withProperties(['nota_fiscal_id' => $notaVencida->id, 'numero_nota' => $notaVencida->numero])
                 ->log('Venda cancelada com NFC-e nº ' . $notaVencida->numero . ' fora do prazo de cancelamento (a nota segue autorizada na SEFAZ)');
 
-            return back()->with('success', 'Venda cancelada: estoque e caixa estornados. Atenção: a NFC-e nº ' . $notaVencida->numero . ' passou do prazo e NÃO foi cancelada na SEFAZ — avise o contador.');
+            $mensagem .= ' Atenção: a NFC-e nº ' . $notaVencida->numero . ' passou do prazo e NÃO foi cancelada na SEFAZ — avise o contador.';
         }
 
-        return back()->with('success', 'Venda cancelada com sucesso!');
+        return back()->with('success', $mensagem);
     }
 }
