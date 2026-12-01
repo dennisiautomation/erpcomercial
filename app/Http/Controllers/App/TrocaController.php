@@ -177,6 +177,7 @@ class TrocaController extends Controller
             'motivo_cancelamento' => 'required|string|min:3|max:500',
             'gerente_email'       => 'nullable|string|max:255',
             'gerente_senha'       => 'nullable|string|max:255',
+            'estoque_avariado_id' => 'nullable|integer',
         ], ['motivo_cancelamento.required' => 'Informe o motivo do cancelamento.']);
 
         try {
@@ -186,7 +187,8 @@ class TrocaController extends Controller
                 ConfiguracaoLoja::daUnidade((int) $devolucao->empresa_id, (int) $devolucao->unidade_id),
                 $request->motivo_cancelamento,
                 $request->gerente_email,
-                $request->gerente_senha
+                $request->gerente_senha,
+                $request->filled('estoque_avariado_id') ? (int) $request->estoque_avariado_id : null
             );
         } catch (\DomainException $e) {
             return back()->withInput($request->except('gerente_senha'))->with('error', $e->getMessage());

@@ -42,7 +42,8 @@ class CheckPermission
             'dono' => ['ver', 'criar', 'editar', 'excluir'],
             'gerente' => ['ver', 'criar', 'editar', 'excluir'],
             'vendedor' => ['ver', 'criar', 'editar', 'excluir'],
-            'caixa' => ['ver'],
+            // Caixa cadastra cliente (17/11/2026, STILO): lança pedido e precisa do cadastro rápido.
+            'caixa' => ['ver', 'criar'],
             'consulta' => ['ver'],
         ],
         'orcamentos' => [

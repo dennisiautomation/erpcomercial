@@ -531,7 +531,7 @@ class TrocaService
      *
      * @throws \DomainException
      */
-    public function cancelar(Devolucao $devolucao, User $user, ConfiguracaoLoja $config, ?string $motivo, ?string $gerenteEmail = null, ?string $gerenteSenha = null): Devolucao
+    public function cancelar(Devolucao $devolucao, User $user, ConfiguracaoLoja $config, ?string $motivo, ?string $gerenteEmail = null, ?string $gerenteSenha = null, ?int $estoqueAvariadoId = null): Devolucao
     {
         $motivo = trim((string) $motivo);
         if (mb_strlen($motivo) < 3) {
@@ -545,7 +545,7 @@ class TrocaService
             $aprovador = $this->autenticarGerente((int) $devolucao->empresa_id, $gerenteEmail, $gerenteSenha, 'Cancelar uma troca');
         }
 
-        return DB::transaction(function () use ($devolucao, $user, $aprovador, $motivo) {
+        return DB::transaction(function () use ($devolucao, $user, $aprovador, $motivo, $estoqueAvariadoId) {
             $dev = Devolucao::withoutGlobalScopes()->lockForUpdate()->findOrFail($devolucao->id);
             if ($dev->status !== 'concluida') {
                 throw new \DomainException('Só uma troca/devolução concluída pode ser cancelada (esta está ' . $dev->status . ').');
@@ -614,6 +614,35 @@ class TrocaService
                         'origem_tipo'    => Devolucao::class,
                         'origem_id'      => $dev->id,
                         'observacoes'    => "Cancelamento de {$rotulo}",
+                        'user_id'        => $user->id,
+                    ]
+                );
+            }
+
+            // 2b. Peça devolvida como AVARIADA (não entrou no estoque na troca) volta agora:
+            // desfeita a troca, a peça é da loja de novo e conta no estoque (19/11/2026).
+            // Serviço e produto produzido (cafeteria) não têm estoque e ficam de fora.
+            foreach ($dev->itens as $item) {
+                if ($item->retorna_estoque || ! $item->produto_id) {
+                    continue;
+                }
+                $produto = \App\Models\Produto::withoutGlobalScopes()->find($item->produto_id);
+                if (! $produto || $produto->ehProduzido()) {
+                    continue;
+                }
+                $estoqueId = $this->resolverEstoque($estoqueAvariadoId, (int) $dev->unidade_id, $produto->descricao ?? '');
+                SaldoEstoque::registrar(
+                    (int) $dev->empresa_id,
+                    (int) $dev->unidade_id,
+                    $estoqueId,
+                    (int) $item->produto_id,
+                    TipoMovimentacaoEstoque::Devolucao->value,
+                    (float) $item->quantidade,
+                    [
+                        'custo_unitario' => $item->valor_unitario,
+                        'origem_tipo'    => Devolucao::class,
+                        'origem_id'      => $dev->id,
+                        'observacoes'    => "Cancelamento de {$rotulo} — peça avariada volta ao estoque",
                         'user_id'        => $user->id,
                     ]
                 );

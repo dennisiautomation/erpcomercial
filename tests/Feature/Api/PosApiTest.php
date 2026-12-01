@@ -346,8 +346,10 @@ class PosApiTest extends TestCase
         $r->assertOk()->assertJsonPath('pedido.cliente', null)->assertJsonPath('pedido.identificacao', 'Ana mesa 4');
         $cupom = collect($r->json('cupom'))->pluck('v');
         $this->assertTrue($cupom->contains('PARA: ANA MESA 4'));
-        $this->assertTrue($cupom->contains('sem açúcar'));
-        $this->assertFalse($cupom->contains('Assinatura do cliente'));
+        // Desde 20/11/2026 o cupom junta linhas vizinhas num item só (PosCupomService::compactar,
+        // que estava em produção sem commit): procurar o texto dentro do item, não o item inteiro.
+        $this->assertTrue($cupom->contains(fn ($v) => str_contains((string) $v, 'sem açúcar')));
+        $this->assertFalse($cupom->contains(fn ($v) => str_contains((string) $v, 'Assinatura do cliente')));
 
         $id = $r->json('pedido.id');
         $this->assertNull(Pedido::withoutGlobalScopes()->find($id)->cliente_id);

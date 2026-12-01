@@ -38,12 +38,24 @@
                     @foreach($devolucao->itens->where('retorna_estoque', true) as $it)
                         <li>tirar do estoque {{ rtrim(rtrim(number_format($it->quantidade, 3, ',', '.'), '0'), ',') }}× {{ $it->produto->descricao ?? 'peça' }} ({{ $it->estoque->nome ?? 'estoque' }})</li>
                     @endforeach
+                    @php($avariados = $devolucao->itens->where('retorna_estoque', false)->filter(fn ($i) => $i->produto_id && ! ($i->produto?->ehProduzido())))
+                    @foreach($avariados as $it)
+                        <li>devolver ao estoque {{ rtrim(rtrim(number_format($it->quantidade, 3, ',', '.'), '0'), ',') }}× {{ $it->produto->descricao ?? 'peça' }} (estava como avariada)</li>
+                    @endforeach
                     @if($devolucao->vendaNova)<li>cancelar a venda nova #{{ $devolucao->vendaNova->numero }} (estoque, caixa e vale dela)</li>@endif
                     @if($devolucao->vale)<li>cancelar o vale {{ $devolucao->vale->codigo }} (só se não foi usado em outra venda)</li>@endif
                     @if($devolucao->forma_sobra === 'dinheiro')<li>repor R$ {{ number_format($devolucao->valor_sobra, 2, ',', '.') }} na gaveta (caixa aberto)</li>@endif
                     @if($devolucao->valor_abatido_parcelas > 0)<li>reabrir R$ {{ number_format($devolucao->valor_abatido_parcelas, 2, ',', '.') }} abatidos das parcelas</li>@endif
                 </ul>
                 <p class="small text-muted">Se algo não puder ser desfeito (peça já vendida, vale já gasto, sem caixa aberto), nada é alterado e o sistema explica o porquê.</p>
+                @php($estoquesLoja = $avariados->isNotEmpty() ? \App\Models\Estoque::withoutGlobalScopes()->where('unidade_id', $devolucao->unidade_id)->where('status', 'ativo')->orderBy('nome')->get() : collect())
+                @if($estoquesLoja->count() > 1)
+                <label class="form-label fw-semibold" for="estoqueAvariadoCancelar">Em qual estoque a peça avariada volta? <span class="text-danger">*</span></label>
+                <select name="estoque_avariado_id" id="estoqueAvariadoCancelar" class="form-select mb-2" required>
+                    <option value="">Escolha o estoque</option>
+                    @foreach($estoquesLoja as $e)<option value="{{ $e->id }}" @selected((int) old('estoque_avariado_id') === (int) $e->id)>{{ $e->nome }}</option>@endforeach
+                </select>
+                @endif
                 <label class="form-label fw-semibold" for="motivoCancelarTroca">Motivo <span class="text-danger">*</span></label>
                 <textarea name="motivo_cancelamento" id="motivoCancelarTroca" class="form-control" rows="2" maxlength="500" required>{{ old('motivo_cancelamento') }}</textarea>
                 @php($ehGer = auth()->user()->is_admin || in_array(auth()->user()->perfil instanceof \App\Enums\Perfil ? auth()->user()->perfil->value : (string) auth()->user()->perfil, ['admin','dono','gerente'], true))

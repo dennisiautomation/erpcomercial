@@ -11345,7 +11345,7 @@ recebida era cancelada junto, sem aviso.
 é a única que pede o modo novo; o caixa só aprende a mostrar (`CaixaController::resumoCaixa`).
 
 ### O que mudou
-- **Migration `2026_12_01_100000_cancelar_venda_antiga` (só acrescenta):** `vendas.cancelada_em`, `cancelada_por` (FK users),
+- **Migration `2026_12_01_100000_cancelar_venda_antiga` (só acrescenta):** `vendas.cancelada_em`, `cancelada_por` (id do usuário, sem chave estrangeira: ALTER instantâneo com a loja vendendo),
   `cancelamento_motivo` (500); `movimentacoes_caixa.apos_fechamento` (bool, padrão 0). `down()` se recusa se já houver estorno marcado.
   Vendas canceladas antes desta entrega ficam com os três campos vazios (a tela mostra só "Venda Cancelada").
 - **`VendaCancelamentoService::cancelar(..., array $opcoes = [])`** — `motivo`, `sem_abrir_caixa`, `dinheiro_da_gaveta`, `caixa_gaveta_id`;
@@ -11386,13 +11386,13 @@ recebida era cancelada junto, sem aviso.
 - Venda que veio de pedido ou de OS: o pedido/OS de origem não muda de situação (como antes).
 
 ### Armadilhas
-- **133. Formulário com `@method('DELETE')` dispara a pergunta genérica "Confirmar exclusão" do `erp-core.js`.** Quando o formulário já
+- **134. Formulário com `@method('DELETE')` dispara a pergunta genérica "Confirmar exclusão" do `erp-core.js`.** Quando o formulário já
   é a confirmação (janela com campos), marcar `data-erp-confirmed="1"` no `<form>`.
-- **134. Quem somar estorno de caixa tem de olhar `apos_fechamento`.** Ele abate o vendido, nunca a gaveta. Apagar a coluna ou ignorá-la
+- **135. Quem somar estorno de caixa tem de olhar `apos_fechamento`.** Ele abate o vendido, nunca a gaveta. Apagar a coluna ou ignorá-la
   muda o esperado de caixas já conferidos.
-- **135. `vendas.created_at` (e todo `timestamp` do Laravel) está em horário de Brasília**, não UTC (`APP_TIMEZONE=America/Sao_Paulo`);
+- **136. `vendas.created_at` (e todo `timestamp` do Laravel) está em horário de Brasília**, não UTC (`APP_TIMEZONE=America/Sao_Paulo`);
   o `NOW()` do MySQL é que está em UTC. Não aplicar `CONVERT_TZ` ao ler.
-- **136. `php artisan serve` com a imagem de produção guarda o código em memória (opcache sem conferir data):** depois de editar um
+- **137. `php artisan serve` com a imagem de produção guarda o código em memória (opcache sem conferir data):** depois de editar um
   arquivo, reiniciar o container de teste — senão a tela testada é a antiga.
 
 ### Validação (ambiente descartável `erp-teste-cancelar-01dez-*`: MySQL e pgvector em memória na rede da homologação, sem tocar nos bancos dela)

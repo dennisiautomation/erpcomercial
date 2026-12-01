@@ -19,7 +19,9 @@ return new class extends Migration
     {
         Schema::table('vendas', function (Blueprint $table) {
             $table->timestamp('cancelada_em')->nullable()->after('status');
-            $table->foreignId('cancelada_por')->nullable()->after('cancelada_em')->constrained('users')->nullOnDelete();
+            // Sem chave estrangeira de propósito: criar a FK copiaria a tabela inteira (288 mil vendas em
+            // produção) com a loja vendendo. Só coluna = ALTER instantâneo. O vínculo é o Venda::canceladaPor().
+            $table->unsignedBigInteger('cancelada_por')->nullable()->after('cancelada_em');
             $table->string('cancelamento_motivo', 500)->nullable()->after('cancelada_por');
         });
 
@@ -41,8 +43,7 @@ return new class extends Migration
         });
 
         Schema::table('vendas', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('cancelada_por');
-            $table->dropColumn(['cancelada_em', 'cancelamento_motivo']);
+            $table->dropColumn(['cancelada_em', 'cancelada_por', 'cancelamento_motivo']);
         });
     }
 };
