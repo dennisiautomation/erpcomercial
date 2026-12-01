@@ -11328,7 +11328,7 @@ não põe o valor nos itens — o total ia sozinho e a SEFAZ compara com a soma 
 - **Rollback:** extrair `arquivos/` do backup por cima de `/var/www` → USR2 + `queue:restart`.
 - **Git:** branch `nfe-tributos-contribuinte-30nov` levada à `main` por avanço rápido e enviada ao GitHub em 30/11 (ordem do Dennis: "Sim, main e GitHub") → `main` = GitHub = produção.
 
-## Cancelar venda antiga sem abrir caixa (01/12/2026) — branch `cancelar-venda-antiga-01dez`, EM PRODUÇÃO 01/12 10:41 BRT (branch fora da `main`)
+## Cancelar venda antiga sem abrir caixa (01/12/2026) — branch `cancelar-venda-antiga-01dez`, EM PRODUÇÃO 01/12 10:41 BRT; `main` = GitHub = produção
 
 **Pedido (Marcelo, gerente da MISS MERLINDA, via Dennis em 01/12):** "cancelar vendas antigas sem precisar abrir o caixa novamente
 (…) gerente e dono podem cancelar venda antiga e já volta para o estoque e arruma o caixa e os valores no dashboard e relatórios".
@@ -11426,7 +11426,8 @@ Fica também para decidir: o caixa do Marcelo aberto desde 03/09 na Loja Dirceu 
   renderizam com dados reais da MISS MERLINDA (`conferir-telas.php`, só leitura), nenhum erro novo no `laravel.log`, nenhum 5xx.
 - **Rollback:** copiar `arquivos/` de volta → apagar a migration nova do container → `config/route/view:cache` + USR2. As colunas
   podem ficar (o código antigo não as lê).
-- **Git:** a branch NÃO foi levada à `main` nem enviada ao GitHub (falta a ordem). Hoje produção = `main` 55fe974 + esta branch.
+- **Git:** branch levada à `main` por avanço rápido e enviada ao GitHub em 01/12 (ordem do Dennis: "Sim, main e GitHub") →
+  `main` = GitHub = produção, agora também nos 5 arquivos que estavam só em produção.
 
 ### Achado na publicação — produção tinha 5 arquivos diferentes da `main`, sem commit em branch nenhuma
 Comparando os 906 arquivos de `app/`, `resources/`, `routes/`, `database/`, `config/`, `public/js` e `public/css` do container
@@ -11442,7 +11443,7 @@ ao cancelar a troca, com escolha do estoque) e `Pos/PosCupomService.php` (20/11 
    pendentes de vendas já canceladas (R$ 1.029,65) marcadas como `cancelada`; nenhuma comissão de venda válida foi tocada. Linhas
    de antes em `~/erp-backups/pre-cancelar-venda-antiga-20261201/comissoes-pendentes-de-vendas-canceladas-antes.tsv` (para desfazer:
    voltar o `status` a `pendente` pelos ids desse arquivo).
-2. Levar a branch à `main` e ao GitHub (ordem do Dennis).
+2. ~~Levar a branch à `main` e ao GitHub~~ — feito em 01/12.
 3. Caixa do Marcelo aberto desde 03/09 na Loja Dirceu.
 4. ~~Cópia diária do banco do ERP vazia~~ — corrigida em 01/12 10:57 BRT por outra sessão (cópia boa de hoje, 115 tabelas).
    Como estava: **cópia diária VAZIA desde 29/10** (`~/erp-backups/diario/*.sql.gz` com 20 bytes; `backup.log`: "Access
