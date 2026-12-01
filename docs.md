@@ -11328,7 +11328,7 @@ não põe o valor nos itens — o total ia sozinho e a SEFAZ compara com a soma 
 - **Rollback:** extrair `arquivos/` do backup por cima de `/var/www` → USR2 + `queue:restart`.
 - **Git:** branch `nfe-tributos-contribuinte-30nov` levada à `main` por avanço rápido e enviada ao GitHub em 30/11 (ordem do Dennis: "Sim, main e GitHub") → `main` = GitHub = produção.
 
-## Cancelar venda antiga sem abrir caixa (01/12/2026) — branch `cancelar-venda-antiga-01dez`, NÃO em produção (aguarda a ordem do deploy)
+## Cancelar venda antiga sem abrir caixa (01/12/2026) — branch `cancelar-venda-antiga-01dez`, EM PRODUÇÃO 01/12 10:41 BRT (branch fora da `main`)
 
 **Pedido (Marcelo, gerente da MISS MERLINDA, via Dennis em 01/12):** "cancelar vendas antigas sem precisar abrir o caixa novamente
 (…) gerente e dono podem cancelar venda antiga e já volta para o estoque e arruma o caixa e os valores no dashboard e relatórios".
@@ -11416,6 +11416,31 @@ R$ 1.029,65** — MISS MERLINDA 86 (R$ 732,65), STILO VINTE 22 (R$ 82,65), DK 10
 (R$ 91,02), ia365 1 (R$ 7,50). (O levantamento falou em 139 / R$ 1.264,65: contava 2 comissões já apagadas da N S BORBA.)
 Fica também para decidir: o caixa do Marcelo aberto desde 03/09 na Loja Dirceu (só a abertura e o estorno de R$ 240 no PIX).
 
-### Para publicar (quando o Dennis mandar)
-8 arquivos de `app/`, 5 views, 1 migration aditiva (`migrate --force`), `view:cache`, USR2. Antes: `docker tag` da imagem no ar e cópia
-do banco. Rollback: voltar os arquivos; as colunas novas podem ficar (não atrapalham o código antigo).
+### Publicação — ✅ EM PRODUÇÃO 01/12/2026 10:41 BRT (ordem do Dennis: "Sim, publicar")
+- Troca a quente de 13 arquivos + 1 migration (`~/erp-backups/pre-cancelar-venda-antiga-20261201/deploy.sh`, commit `05ce6ac`).
+  Antes: 13 arquivos conferidos, banco inteiro copiado (`erp_comercial-20261201-cancelar-venda.sql.gz`, 115 tabelas), arquivos
+  antigos em `arquivos/`, foto `erp-com-app:pre-cancelar-venda-antiga-20261201`. A migration levou 0,4 s (por isso `cancelada_por`
+  ficou sem chave estrangeira: a FK copiaria as 288 mil vendas com a loja vendendo).
+- Depois: 14/14 arquivos no ar = branch, 4 colunas criadas, `/login` 200, **os 150 últimos caixas fechados dão exatamente os
+  mesmos números de antes** (`conferir-caixas.php`), as telas de venda (com janela), venda cancelada (sem janela) e caixa
+  renderizam com dados reais da MISS MERLINDA (`conferir-telas.php`, só leitura), nenhum erro novo no `laravel.log`, nenhum 5xx.
+- **Rollback:** copiar `arquivos/` de volta → apagar a migration nova do container → `config/route/view:cache` + USR2. As colunas
+  podem ficar (o código antigo não as lê).
+- **Git:** a branch NÃO foi levada à `main` nem enviada ao GitHub (falta a ordem). Hoje produção = `main` 55fe974 + esta branch.
+
+### Achado na publicação — produção tinha 5 arquivos diferentes da `main`, sem commit em branch nenhuma
+Comparando os 906 arquivos de `app/`, `resources/`, `routes/`, `database/`, `config/`, `public/js` e `public/css` do container
+com a `main` (55fe974), cinco eram diferentes: `CheckPermission.php` (17/11 17:56 — caixa cadastra cliente, STILO),
+`TrocaController.php`, `TrocaService.php` e `trocas/show.blade.php` (19/11 16:11 — peça devolvida como avariada volta ao estoque
+ao cancelar a troca, com escolha do estoque) e `Pos/PosCupomService.php` (20/11 08:57 — cupom compacto da maquininha). O
+"`main` = GitHub = produção" do CLAUDE.md não valia para eles. Entraram no commit `05ce6ac` **como estavam no ar**; o
+`TrocaService` leva por cima a mudança desta entrega. `PosApiTest` foi ajustado ao cupom compacto. Subir o `TrocaService` da
+`main` teria apagado a mudança de 19/11 — a conferência arquivo a arquivo antes de copiar (armadilha de 05/11) evitou.
+
+### Pendências em 01/12
+1. **Acerto das comissões do passado NÃO gravado** (137, R$ 1.029,65): a trava de segurança da sessão barrou a alteração em massa;
+   roda com `APLICAR=1 scripts/acertar-comissoes-vendas-canceladas-01dez.sh` quando o Dennis confirmar.
+2. Levar a branch à `main` e ao GitHub (ordem do Dennis).
+3. Caixa do Marcelo aberto desde 03/09 na Loja Dirceu.
+4. **Cópia diária do banco do ERP sai VAZIA desde 29/10** (`~/erp-backups/diario/*.sql.gz` com 20 bytes; `backup.log`: "Access
+   denied for user 'root'"). Fora desta entrega; as cópias antes de cada deploy são as únicas válidas do período.
