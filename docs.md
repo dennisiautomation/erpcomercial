@@ -11409,7 +11409,7 @@ recebida era cancelada junto, sem aviso.
 - **Não testado:** venda com NFC-e/NF-e de verdade (a regra fiscal não foi tocada); cancelamento pelo app da maquininha num aparelho
   (coberto só pelo `PosApiTest`); dados reais de produção.
 
-### Acerto do passado (NÃO executado)
+### Acerto do passado (executado em 01/12 11:27 BRT — ver Pendências)
 `scripts/acertar-comissoes-vendas-canceladas-01dez.sh` lista (padrão) ou, com `APLICAR=1`, marca como `cancelada` as comissões
 pendentes de vendas já canceladas, guardando antes as linhas em `~/erp-backups/`. Lista de 01/12 em produção: **137 comissões,
 R$ 1.029,65** — MISS MERLINDA 86 (R$ 732,65), STILO VINTE 22 (R$ 82,65), DK 10 (R$ 50,35), N S BORBA 10 (R$ 65,48), DONA DOURO 8
@@ -11438,11 +11438,14 @@ ao cancelar a troca, com escolha do estoque) e `Pos/PosCupomService.php` (20/11 
 `main` teria apagado a mudança de 19/11 — a conferência arquivo a arquivo antes de copiar (armadilha de 05/11) evitou.
 
 ### Pendências em 01/12
-1. **Acerto das comissões do passado NÃO gravado** (137, R$ 1.029,65): a trava de segurança da sessão barrou a alteração em massa;
-   roda com `APLICAR=1 scripts/acertar-comissoes-vendas-canceladas-01dez.sh` quando o Dennis confirmar.
+1. ~~Acerto das comissões do passado~~ — **GRAVADO em 01/12/2026 11:27 BRT** (ordem do Dennis: "Sim, gravar"): 137 comissões
+   pendentes de vendas já canceladas (R$ 1.029,65) marcadas como `cancelada`; nenhuma comissão de venda válida foi tocada. Linhas
+   de antes em `~/erp-backups/pre-cancelar-venda-antiga-20261201/comissoes-pendentes-de-vendas-canceladas-antes.tsv` (para desfazer:
+   voltar o `status` a `pendente` pelos ids desse arquivo).
 2. Levar a branch à `main` e ao GitHub (ordem do Dennis).
 3. Caixa do Marcelo aberto desde 03/09 na Loja Dirceu.
-4. **Cópia diária do banco do ERP sai VAZIA desde 29/10** (`~/erp-backups/diario/*.sql.gz` com 20 bytes; `backup.log`: "Access
+4. ~~Cópia diária do banco do ERP vazia~~ — corrigida em 01/12 10:57 BRT por outra sessão (cópia boa de hoje, 115 tabelas).
+   Como estava: **cópia diária VAZIA desde 29/10** (`~/erp-backups/diario/*.sql.gz` com 20 bytes; `backup.log`: "Access
    denied for user 'root'"). Fora desta entrega; as cópias antes de cada deploy são as únicas válidas do período.
 
 ### Vídeo de manual para o cliente (01/12, pedido do Dennis: "cria um manual de como realizar para eu enviar para o cliente, manual em vídeo")
