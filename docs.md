@@ -11534,5 +11534,11 @@ desenhadas pelos testes.
 **Não testado:** navegador (só HTTP pelos testes), app da maquininha num aparelho, venda de pedido com nota fiscal (a regra fiscal não
 foi tocada: nota viva continua barrando o cancelamento da venda, e com isso o do pedido).
 
-**Situação:** commit na branch, **não está em produção**; `main` não mudou. Subida quando o Dennis mandar (copiar os 4 arquivos de
-código + 2 views para o `erp-com-app`, `view:cache` + `php -l` nas compiladas, `kill -USR2` — como as entregas de 01 e 02/12).
+**EM PRODUÇÃO 02/12/2026 09:03 BRT** (ordem do Dennis "Sim, subir"). Produção era igual à `main` nos 5 arquivos; `docker cp` dos
+3 PHP + 2 views para o `erp-com-app` (dono www-data), `php -l` (0 erro), `view:cache` como www-data + `php -l` nas views compiladas
+(0 erro), `kill -USR2 32`. Conferido no ar como o usuário do Pedro (só GET): pedido #109 (id 824) → 200 com o aviso e o botão
+"Cancelar a Venda #4190"; venda 4190 (id 453944) → 200 com a janela de cancelar. Log sem erro depois da subida.
+**`main` e GitHub ainda não levam esta branch** (esperando a ordem do Dennis).
+**Rollback:** `~/erp-backups/pre-cancelar-pedido-faturado-20261202/` (os 5 arquivos de antes, mesmos caminhos de `/var/www`) →
+`docker cp` de volta + `view:cache` como www-data + `kill -USR2 32`.
+**Pendente com a loja:** cancelar as vendas 4190 (pedido #109) e 3090 (pedido #103) — o aviso aparece na tela de cada pedido.
