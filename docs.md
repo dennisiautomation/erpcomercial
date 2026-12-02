@@ -11459,3 +11459,23 @@ ao cancelar a troca, com escolha do estoque) e `Pos/PosCupomService.php` (20/11 
 - Telas gravadas num ERP descartável (`erp-teste-cancelar-01dez-*`, já desligado) com o seed demo e o cenário de
   `dados-video.php` (venda 128 lançada em dobro num caixa fechado três dias antes). Nenhum dado de cliente.
 - O envio ao cliente é do Dennis.
+
+## Painel: "Ver" das contas a receber vencidas abre já filtrado (02/12/2026, chamado do Pedro, STILO VINTE)
+
+**Chamados:** `ticket-1796075158564-29wsam` (concluído em 01/12 pela Mel) e `ticket-1796210717149-v30j2s` (02/12, "Continua").
+**No ar em 02/12/2026 08:31 BRT**, branch `painel-ver-vencidas-02dez`.
+
+- **Caso:** o painel avisa "1 conta(s) a receber vencida(s)", mas o Pedro não achava a conta. A conta existe: id 15067, Venda
+  PDV #2239 "Desconto em folha", SIMONE DE ARAUJO OLIVEIRA, R$ 125,00, crediário, vencimento 30/11, pendente.
+- **Causa:** os dois botões do painel (`Ver` no aviso e `Ver detalhes` no quadro de inadimplência, `app/dashboard.blade.php`)
+  abriam Contas a Receber **sem filtro**. A lista vem por vencimento crescente, de 20 em 20, e a Stilo tem 4.387 contas: a vencida
+  ficava por volta da página 204 de 220. O filtro "Vencida" já funcionava desde a correção de 01/12 às 14:29 (Mel).
+- **Mudança:** os dois links passam `['status' => 'vencida']` → `contas-receber?status=vencida`. Só a view; controller, banco e
+  regras não mudaram.
+- **Também no git:** a correção de 01/12 do `ContaReceberController` (filtro `vencida` = `pendente` com vencimento passado) estava
+  só em produção; entrou neste commit **como estava no ar**.
+- **Validação** (`validar.sh`, como o usuário do Pedro): antes ❌ painel sem o filtro; depois ✅ os 2 botões com `status=vencida` e
+  ✅ o link mostra a Venda PDV #2239. `view:cache` como www-data + `php -l` nas views compiladas (0 erro) → `kill -USR2 32`;
+  requisições depois do reload com 200, sem erro novo no log.
+- **Rollback:** `~/erp-backups/pre-painel-ver-vencidas-20261202/dashboard.blade.php` por cima de
+  `/var/www/resources/views/app/dashboard.blade.php` → `view:cache` + `kill -USR2 32`.

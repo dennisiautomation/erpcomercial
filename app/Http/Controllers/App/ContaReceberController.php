@@ -19,7 +19,12 @@ class ContaReceberController extends Controller
             ->where('empresa_id', $empresaId);
 
         if ($request->filled('status')) {
-            $query->where('status', $request->status);
+            if ($request->status === 'vencida') {
+                // "Vencida" é a pendente com vencimento passado — nada grava status=vencida.
+                $query->where('status', 'pendente')->whereDate('vencimento', '<', now()->toDateString());
+            } else {
+                $query->where('status', $request->status);
+            }
         }
 
         // Forma de pagamento (14/11/2026): mesma linha de forma dos relatórios —

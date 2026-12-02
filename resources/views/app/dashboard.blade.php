@@ -315,7 +315,7 @@
                     <h6 class="fw-bold text-danger mb-0">{{ $contasVencidas }} conta(s)</h6>
                     <small class="text-muted">a receber vencida(s)</small>
                 </div>
-                <a href="{{ route('app.contas-receber.index') }}" class="btn btn-sm btn-outline-danger ms-auto">Ver</a>
+                <a href="{{ route('app.contas-receber.index', ['status' => 'vencida']) }}" class="btn btn-sm btn-outline-danger ms-auto">Ver</a>
             </div>
         </div>
     </div>
@@ -448,7 +448,7 @@
                     <h6 class="fw-bold text-danger mb-0">R$ {{ number_format($inadimplencia, 2, ',', '.') }}</h6>
                     <small class="text-muted">Contas a receber vencidas</small>
                 </div>
-                <a href="{{ route('app.contas-receber.index') }}" class="btn btn-sm btn-outline-danger ms-auto">
+                <a href="{{ route('app.contas-receber.index', ['status' => 'vencida']) }}" class="btn btn-sm btn-outline-danger ms-auto">
                     Ver detalhes <i class="bi bi-arrow-right ms-1"></i>
                 </a>
             </div>
