@@ -11492,5 +11492,9 @@ ao cancelar a troca, com escolha do estoque) e `Pos/PosCupomService.php` (20/11 
   externa carrega. O mesmo selo entrou no rodapé do portal `ia365.com.br` (repo `site-ia365`).
 - **Validação:** as 2 views compiladas pelo Blade da produção + `php -l` (0 erro) antes de subir; no ar, `/` e `/?visual=v2` com o
   selo e 200.
+- **Link "Conhecer o sistema completo" removido do rodapé da inicial (02/12, ordem do Dennis "Sim, tirar o link"):** ele
+  levava a `?visual=v2`, que grava `site_visual` na sessão e prende o visitante na página antiga (o Dennis caiu nela e achou que a
+  página da maquininha tinha sumido). O rodapé ficou com ©, selo e `contato@ia365.com.br` (agora `mailto:`). A v2 continua por
+  `?visual=v2`; quem ficou preso volta com `?visual=novo`.
 - **Rollback:** `~/erp-backups/pre-selo-stone-20261202/` (as 2 views antigas) por cima de `/var/www/resources/views/site/` →
   `view:cache` + `kill -USR2 32`.

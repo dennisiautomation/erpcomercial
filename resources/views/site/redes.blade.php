@@ -988,7 +988,7 @@ html.js .rv.in{opacity:1;transform:none}
   <div class="wrap">
     <span>© {{ date('Y') }} IA365 · ERP Comercial</span>
     <a class="selo-stone" href="https://www.stone.com.br" target="_blank" rel="noopener" title="Parceiro oficial Stone"><img src="https://storage.googleapis.com/partnerhub_partner_badges_prod/D_6aac6a5d7d28d9540b1c0d07.png" alt="Stone Official Partner" width="92" height="44" loading="lazy" decoding="async"></a>
-    <span><a href="{{ route('site.home', ['visual' => 'v2']) }}">Conhecer o sistema completo</a> · contato@ia365.com.br</span>
+    <span><a href="mailto:contato@ia365.com.br">contato@ia365.com.br</a></span>
   </div>
 </footer>
 
