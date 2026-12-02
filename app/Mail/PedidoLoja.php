@@ -67,7 +67,8 @@ class PedidoLoja extends Mailable implements ShouldQueue
             'tipo' => $this->tipo,
             'itens' => DB::table('pedido_itens')->where('pedido_id', $pedido->id)->whereNull('deleted_at')->orderBy('id')->get(['descricao', 'quantidade', 'preco_unitario', 'total']),
             'cliente' => DB::table('clientes')->where('id', $pedido->cliente_id)->first(),
-            'unidade' => $loja->unidade,
+            'unidade' => $pedido->metodo_entrega === 'retirada'
+                ? \App\Services\LojaOnline\LojasFisicas::doPedido($loja, (int) $pedido->unidade_id) : $loja->unidade,
             'link' => rtrim($loja->enderecoPublico(), '/') . '/pedido/' . $pedido->loja_token,
             'cor' => $tema['cor_primaria'],
             'sobreCor' => TemaCss::sobre($tema['cor_primaria']),

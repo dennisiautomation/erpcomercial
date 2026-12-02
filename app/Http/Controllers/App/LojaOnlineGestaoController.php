@@ -13,6 +13,7 @@ use App\Scopes\UnidadeScope;
 use App\Services\LojaOnline\AvisosLoja;
 use App\Services\LojaOnline\DominioLoja;
 use App\Services\LojaOnline\GradeLoja;
+use App\Services\LojaOnline\LojasFisicas;
 use App\Services\LojaOnline\MetricasLoja;
 use App\Services\LojaOnline\PagamentoLoja;
 use App\Services\LojaOnline\ReservaLoja;
@@ -325,6 +326,64 @@ class LojaOnlineGestaoController extends Controller
     public function resultadosAgora()
     {
         return response()->json(['agora' => MetricasLoja::agora($this->loja())]);
+    }
+
+    /* ----- lojas físicas no site (02/12/2026) ----- */
+
+    public function lojasFisicas()
+    {
+        $loja = $this->loja();
+        $lojas = LojasFisicas::todas($loja);
+
+        return view('app.loja-online.lojas-fisicas', [
+            'loja' => $loja,
+            'lojas' => $lojas,
+            'semEstoque' => $lojas->filter(fn (array $u) => LojasFisicas::estoqueId($loja, $u['id']) === null)->keys()->all(),
+            'usaMapa' => collect($loja->blocosEfetivos())->contains(fn ($b) => ($b['tipo'] ?? '') === 'lojas_mapa'),
+        ]);
+    }
+
+    public function salvarLojasFisicas(Request $request)
+    {
+        $loja = $this->loja();
+        $dados = $request->validate([
+            'lojas' => ['required', 'array'],
+            'lojas.*.nome' => ['nullable', 'string', 'max:60'],
+            'lojas.*.horario' => ['nullable', 'string', 'max:120'],
+            'lojas.*.lat' => ['nullable', 'numeric'],
+            'lojas.*.lng' => ['nullable', 'numeric'],
+        ], [
+            'lojas.*.nome.max' => 'O nome da loja no site tem até 60 letras.',
+            'lojas.*.horario.max' => 'O horário tem até 120 letras.',
+        ]);
+
+        $limpo = LojasFisicas::limpar($loja, $request->input('lojas', []));
+        // Retirada só onde existe estoque de venda — sem ele não há de onde a peça sair.
+        foreach ($limpo as $id => $l) {
+            if ($l['retirada'] && LojasFisicas::estoqueId($loja, (int) $id) === null) {
+                $limpo[$id]['retirada'] = false;
+            }
+        }
+        $config = $loja->config ?? [];
+        $config[LojasFisicas::CHAVE] = $limpo;
+        $loja->update(['config' => $config]);
+
+        $retirada = collect($limpo)->where('retirada', true)->count();
+
+        return redirect()->route('app.loja-online.lojas-fisicas')->with('success', 'Lojas físicas salvas: '
+            . collect($limpo)->where('mostrar', true)->count() . ' no site, ' . ($retirada === 1 ? '1 com retirada.' : "{$retirada} com retirada.")
+            . ($retirada > 0 && ! $loja->opcao('retirada') ? ' A retirada está desligada em Configurações — ligue lá para ela valer.' : ''));
+    }
+
+    /** Acha o ponto do endereço da loja para a tela posicionar o pino (a lojista confere e arrasta). */
+    public function localizarLojaFisica(int $unidade)
+    {
+        $loja = $this->loja();
+        abort_unless(LojasFisicas::todas($loja)->has($unidade), 404);
+        $ponto = LojasFisicas::localizar($loja, $unidade);
+
+        return response()->json($ponto ? ['ok' => true] + $ponto
+            : ['ok' => false, 'erro' => 'Não achamos este endereço no mapa. Clique no mapa para marcar o ponto da loja.'], $ponto ? 200 : 422);
     }
 
     /* ----- domínio próprio (16/11/2026) ----- */

@@ -20,6 +20,7 @@
             ['app.loja-online.dominio', 'globe', 'Domínio', 'Usar o seu domínio (www.sualoja.com.br)'],
         ],
         'Ajustes' => [
+            ['app.loja-online.lojas-fisicas', 'geo-alt', 'Lojas físicas', 'Quais lojas aparecem no site, o mapa e onde dá para retirar'],
             ['app.loja-online.avisos', 'envelope', 'E-mails', 'Avisos por e-mail'],
             ['app.loja-online.politicas', 'shield-check', 'Políticas', 'Políticas e cookies'],
             ['app.loja-online.rastreamento', 'graph-up-arrow', 'Anúncios', 'Anúncios e busca'],

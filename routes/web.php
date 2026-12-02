@@ -821,6 +821,13 @@ Route::middleware(['auth', 'suspensao', 'unidade', \App\Http\Middleware\Restring
             Route::post('/categorias/{categoria}/mover', [App\LojaOnlineGestaoController::class, 'moverCategoria'])->whereNumber('categoria')->name('categorias.mover');
             Route::delete('/categorias/{categoria}', [App\LojaOnlineGestaoController::class, 'excluirCategoria'])->whereNumber('categoria')->name('categorias.excluir');
         });
+        // 02/12/2026: lojas físicas no site (quais aparecem, nome, horário, ponto no mapa e retirada em cada uma)
+        Route::get('/lojas-fisicas', [App\LojaOnlineGestaoController::class, 'lojasFisicas'])->name('lojas-fisicas');
+        Route::middleware('permission:loja_online,editar')->group(function () {
+            Route::put('/lojas-fisicas', [App\LojaOnlineGestaoController::class, 'salvarLojasFisicas'])->name('lojas-fisicas.salvar');
+            Route::post('/lojas-fisicas/{unidade}/localizar', [App\LojaOnlineGestaoController::class, 'localizarLojaFisica'])->whereNumber('unidade')
+                ->middleware('throttle:20,1,lj-localizar')->name('lojas-fisicas.localizar');
+        });
         Route::middleware('permission:loja_online,editar')->group(function () {
             Route::post('/dominio', [App\LojaOnlineGestaoController::class, 'salvarDominio'])->name('dominio.salvar');
             Route::post('/dominio/conferir', [App\LojaOnlineGestaoController::class, 'conferirDominio'])->middleware('throttle:12,1,lj-dominio')->name('dominio.conferir');

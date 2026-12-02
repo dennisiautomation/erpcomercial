@@ -64,6 +64,12 @@ class VitrineController extends Controller
                 if ($bloco['unidades']->isEmpty()) {
                     continue;
                 }
+            } elseif (($bloco['tipo'] ?? '') === 'lojas_mapa') {
+                // Nossas lojas com mapa (02/12/2026): o que a loja escolheu em Loja online → Lojas físicas
+                $bloco['lojas'] = \App\Services\LojaOnline\LojasFisicas::visiveis($loja)->values();
+                if ($bloco['lojas']->isEmpty()) {
+                    continue;
+                }
             } elseif (($bloco['tipo'] ?? '') === 'categorias') {
                 $bloco['categorias'] = $categorias;
                 if ($categorias->isEmpty() && ! $this->ctx->rascunho) {
@@ -156,6 +162,9 @@ class VitrineController extends Controller
             'galeria' => $catalogo->galeria($model),
             'relacionados' => $catalogo->relacionados($model),
             'meios' => PagamentoLoja::meios($loja),
+            // 02/12/2026: em quais lojas dá para retirar ESTA peça (só quando a loja oferece mais de uma)
+            'retirarEm' => \App\Services\LojaOnline\LojasFisicas::temEscolha($loja)
+                ? \App\Services\LojaOnline\LojasFisicas::ondeTem($loja, (int) $model->id) : null,
             'titulo' => $model->descricao . ' — ' . $loja->nome,
             'descricaoPagina' => Str::limit(trim((string) $model->descricao_detalhada), 155),
             'imagemPagina' => $dados['foto'],
@@ -168,6 +177,8 @@ class VitrineController extends Controller
 
         return view('loja.informacoes', $this->comum($catalogo) + [
             'unidade' => $this->ctx->loja->unidade,
+            'lojasRetirada' => \App\Services\LojaOnline\LojasFisicas::temEscolha($this->ctx->loja)
+                ? \App\Services\LojaOnline\LojasFisicas::deRetirada($this->ctx->loja) : collect(),
             'titulo' => 'Informações — ' . $this->ctx->loja->nome,
         ]);
     }

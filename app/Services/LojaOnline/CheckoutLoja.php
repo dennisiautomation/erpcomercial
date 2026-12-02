@@ -114,6 +114,15 @@ class CheckoutLoja
     {
         $unidade = $this->unidade($loja) ?? throw new \RuntimeException('Loja online sem loja de origem.');
 
+        // Retirada em outra unidade (02/12/2026): o pedido nasce NELA — é o estoque dela que o faturamento baixa.
+        // O controller já conferiu que a unidade aceita retirada e tem as peças (LojasFisicas::disponibilidade).
+        $retirada = null;
+        if ($dados['entrega'] === 'retirada' && ! empty($dados['retirada_unidade_id'])) {
+            $retirada = LojasFisicas::deRetirada($loja)[(int) $dados['retirada_unidade_id']] ?? null;
+        }
+        $unidadePedidoId = $retirada ? (int) $retirada['id'] : (int) $unidade->id;
+        $estoquePedidoId = $unidadePedidoId === (int) $unidade->id ? $loja->estoque_id : null;
+
         // Cupom e frete grátis: conferidos AQUI, com o subtotal de agora.
         $subtotal = CarrinhoLoja::subtotal($itens);
         $cupom = filled($dados['cupom'] ?? null) ? CupomLoja::avaliar($loja, $dados['cupom'], $subtotal) : null;
@@ -137,7 +146,7 @@ class CheckoutLoja
         $freteCusto = $frete ? (float) $frete['valor'] : null;
         $freteValor = $frete ? ($freteGratis ? 0.0 : $freteCusto) : null;
 
-        $pedido = DB::transaction(function () use ($loja, $unidade, $itens, $dados, $frete, $freteValor, $freteCusto, $freteGratis, $cupom, $desconto, $subtotal) {
+        $pedido = DB::transaction(function () use ($loja, $unidade, $itens, $dados, $frete, $freteValor, $freteCusto, $freteGratis, $cupom, $desconto, $subtotal, $retirada, $unidadePedidoId, $estoquePedidoId) {
             $cliente = $this->cliente($loja, $unidade, $dados);
 
             $ultimoNumero = Pedido::withoutGlobalScope(EmpresaScope::class)
@@ -159,8 +168,8 @@ class CheckoutLoja
 
             $pedido = Pedido::create([
                 'empresa_id' => $loja->empresa_id,
-                'unidade_id' => $unidade->id,
-                'estoque_id' => $loja->estoque_id,
+                'unidade_id' => $unidadePedidoId,
+                'estoque_id' => $estoquePedidoId,
                 'cliente_id' => $cliente->id,
                 'vendedor_id' => $loja->vendedor_id,
                 'numero' => $ultimoNumero ? $ultimoNumero + 1 : 1,
@@ -180,6 +189,7 @@ class CheckoutLoja
                 'loja_conta_id' => $dados['conta_id'] ?? null,
                 'loja_cupom' => $cupom ? $cupom['cupom']->codigo : null,
                 'observacoes_internas' => "Criado pela loja online ({$loja->nome}) — telefone {$dados['telefone']}."
+                    . ($retirada ? "\nRETIRADA na loja: {$retirada['nome']} ({$retirada['nome_erp']})." : '')
                     . ($dados['pagamento'] === 'combinar' ? "\nPagamento: a combinar com o cliente." : '')
                     . ($dados['pagamento'] === 'boleto' ? "\nPagamento: boleto (compensa em até 3 dias úteis)." : '')
                     . ($cupom ? "\nCupom {$cupom['cupom']->codigo}: " . $cupom['cupom']->descricao() . '.' : '')

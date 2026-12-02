@@ -7,7 +7,8 @@
     <div class="lj-texto" style="max-width:72ch;padding-bottom:clamp(2rem,6vw,4rem)">
         <h2>Como recebo meu pedido</h2>
         <p>@if($loja->opcao('entrega'))Entregamos no endereço que você informar. O frete é calculado pelo CEP antes de você pagar.@endif
-@if($loja->opcao('retirada'))Você também pode retirar na loja, sem frete{{ $unidade ? ': ' . collect([trim(($unidade->logradouro ?? '') . ' ' . ($unidade->numero ?? '')), $unidade->bairro, trim(($unidade->cidade ?? '') . ($unidade->uf ? '/' . $unidade->uf : ''))])->filter()->implode(', ') : '' }}.@endif</p>
+@if($loja->opcao('retirada') && ($lojasRetirada ?? collect())->isNotEmpty())Você também pode retirar sem frete em uma das nossas lojas: {{ $lojasRetirada->pluck('nome')->implode(', ') }}. Na hora de fechar o pedido você escolhe a loja; só aparecem as que têm as peças.
+@elseif($loja->opcao('retirada'))Você também pode retirar na loja, sem frete{{ $unidade ? ': ' . collect([trim(($unidade->logradouro ?? '') . ' ' . ($unidade->numero ?? '')), $unidade->bairro, trim(($unidade->cidade ?? '') . ($unidade->uf ? '/' . $unidade->uf : ''))])->filter()->implode(', ') : '' }}.@endif</p>
 
         <h2 style="margin-top:2rem">Como pago</h2>
         <p>@if($meios['pix'])PIX: o código aparece na tela assim que você fecha o pedido, e a confirmação é automática.@endif

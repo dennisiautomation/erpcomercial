@@ -145,7 +145,10 @@
             @endif
 
             <ul class="lj-garantias">
-                @if($loja->opcao('retirada'))<li><i class="bi bi-bag-check" aria-hidden="true"></i> <span><strong>Retire na loja</strong> <small>sem pagar frete</small></span></li>@endif
+                @if($loja->opcao('retirada') && ($retirarEm ?? null) !== null)
+                    <li><i class="bi bi-bag-check" aria-hidden="true"></i> <span><strong>Retire na loja</strong>
+                        <small>@if($retirarEm->isEmpty())hoje esta peça não está em nenhuma loja para retirada @else sem frete, em {{ $retirarEm->pluck('nome')->implode(' · ') }}@endif</small></span></li>
+                @elseif($loja->opcao('retirada'))<li><i class="bi bi-bag-check" aria-hidden="true"></i> <span><strong>Retire na loja</strong> <small>sem pagar frete</small></span></li>@endif
                 <li><i class="bi bi-arrow-repeat" aria-hidden="true"></i> <span><strong>Troca e devolução</strong> <small><a href="{{ $ctx->url('politica/trocas') }}">veja como funciona</a></small></span></li>
                 <li><i class="bi bi-shield-check" aria-hidden="true"></i> <span><strong>Direto com a loja</strong> <small>sem intermediário</small></span></li>
             </ul>

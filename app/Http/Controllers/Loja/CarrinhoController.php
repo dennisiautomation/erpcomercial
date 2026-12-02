@@ -12,6 +12,7 @@ use App\Services\LojaOnline\AvisosLoja;
 use App\Services\LojaOnline\CheckoutLoja;
 use App\Services\LojaOnline\CupomLoja;
 use App\Services\LojaOnline\LojaContexto;
+use App\Services\LojaOnline\LojasFisicas;
 use App\Services\LojaOnline\PagamentoLoja;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -260,6 +261,9 @@ class CarrinhoController extends Controller
             'avisos' => $carrinho->avisos,
             'meios' => PagamentoLoja::meios($loja),
             'unidade' => $loja->unidade,
+            // 02/12/2026: retirada em mais de uma loja — a cliente escolhe, e só entre as que têm as peças
+            'lojasRetirada' => LojasFisicas::temEscolha($loja) ? LojasFisicas::deRetirada($loja) : collect(),
+            'temNasLojas' => LojasFisicas::temEscolha($loja) ? LojasFisicas::disponibilidade($loja, $itens) : [],
             'exigeDocumento' => (bool) $loja->empresa?->exigeDocumentoCadastro(),
             'titulo' => 'Finalizar compra — ' . $loja->nome,
         ]);
@@ -274,6 +278,9 @@ class CarrinhoController extends Controller
         $entregas = array_keys(array_filter(['retirada' => $loja->opcao('retirada'), 'entrega' => $loja->opcao('entrega')])) ?: ['retirada'];
         $pagamentos = array_keys(array_filter(['pix' => $meios['pix'], 'cartao' => $meios['cartao'], 'boleto' => PagamentoLoja::temBoleto($loja), 'combinar' => $meios['combinar']]));
         $exigeDoc = (bool) $loja->empresa?->exigeDocumentoCadastro() || $request->input('pagamento') === 'boleto';
+        // Retirada em mais de uma loja (02/12/2026): a cliente diz em qual
+        $escolheLoja = LojasFisicas::temEscolha($loja);
+        $lojasRetirada = $escolheLoja ? LojasFisicas::deRetirada($loja) : collect();
 
         $validador = Validator::make($request->all(), [
             'nome' => ['required', 'string', 'min:3', 'max:255'],
@@ -282,6 +289,7 @@ class CarrinhoController extends Controller
             'cpf_cnpj' => [$exigeDoc ? 'required' : 'nullable', 'string', 'regex:/^\D*(\d\D*){11}$|^[0-9A-Za-z.\/\-]{14,18}$/'],
             'observacoes' => ['nullable', 'string', 'max:1000'],
             'entrega' => ['required', Rule::in($entregas)],
+            'retirada_unidade_id' => [Rule::requiredIf($escolheLoja && $request->input('entrega') === 'retirada'), 'nullable', 'integer', Rule::in($lojasRetirada->keys()->all())],
             'cep' => ['required_if:entrega,entrega', 'nullable', 'string', 'regex:/^\d{5}-?\d{3}$/'],
             'logradouro' => ['required_if:entrega,entrega', 'nullable', 'string', 'max:255'],
             'numero' => ['required_if:entrega,entrega', 'nullable', 'string', 'max:20'],
@@ -304,6 +312,8 @@ class CarrinhoController extends Controller
             'numero.required_if' => 'Informe o número (ou "s/n").',
             'bairro.required_if' => 'Informe o bairro.',
             'entrega.required' => 'Escolha entre retirar ou receber.',
+            'retirada_unidade_id.required' => 'Escolha em qual loja você vai retirar.',
+            'retirada_unidade_id.in' => 'Escolha uma das lojas da lista para retirar.',
             'pagamento.required' => 'Escolha como quer pagar.',
         ]);
 
@@ -328,6 +338,20 @@ class CarrinhoController extends Controller
         if (($faltam = CarrinhoLoja::faltamPecas($loja, $itens)) > 0) {
             // Atacado: o mínimo de peças vale também para quem envia o fechamento direto, sem passar pela tela.
             return redirect($this->ctx->url('carrinho'))->with('loja_erro', self::avisoPecas($loja, $faltam));
+        }
+
+        // Retirada: a loja escolhida precisa ter TODAS as peças (o pedido nasce nela e baixa o estoque dela).
+        if ($dados['entrega'] !== 'retirada' || ! $escolheLoja) {
+            unset($dados['retirada_unidade_id']);
+        } else {
+            $tem = LojasFisicas::disponibilidade($loja, $itens)[(int) $dados['retirada_unidade_id']] ?? ['ok' => false, 'faltam' => []];
+            if (! $tem['ok']) {
+                $nomeLoja = $lojasRetirada[(int) $dados['retirada_unidade_id']]['nome'] ?? 'Esta loja';
+                $falta = $tem['faltam'] ? ' Falta lá: ' . implode(', ', array_slice($tem['faltam'], 0, 3)) . (count($tem['faltam']) > 3 ? '…' : '') . '.' : '';
+
+                return redirect($this->ctx->url('finalizar'))->withInput()
+                    ->with('loja_erro', "{$nomeLoja} não tem todas as peças do seu pedido.{$falta} Escolha outra loja ou receba no endereço.");
+            }
         }
 
         $conta = \App\Models\LojaConta::atual($loja);
@@ -435,7 +459,7 @@ class CarrinhoController extends Controller
             'pix' => $pix,
             'linkCartao' => $linkCartao,
             'escolha' => $escolha,
-            'unidade' => $loja->unidade,
+            'unidade' => $pedido->metodo_entrega === 'retirada' ? LojasFisicas::doPedido($loja, (int) $pedido->unidade_id) : $loja->unidade,
             'compraAgora' => (int) session('loja_compra') === (int) $pedido->id,
             'temBoleto' => $temBoleto,
             'boleto' => $boleto,

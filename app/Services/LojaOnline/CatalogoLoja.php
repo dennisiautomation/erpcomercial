@@ -96,7 +96,8 @@ class CatalogoLoja
 
         $porEstoque = SaldoEstoque::porProdutoEEstoqueDaUnidade((int) $this->loja->unidade_id, array_values($produtoIds));
         // Reserva (15/11/2026): o que os pedidos online já prometeram sai do saldo da vitrine.
-        $reservado = ReservaLoja::porProduto($this->loja, array_values($produtoIds));
+        // 02/12/2026: só a reserva da loja de ORIGEM — pedido de retirada em outra unidade reserva o estoque dela.
+        $reservado = ReservaLoja::porProduto($this->loja, array_values($produtoIds), (int) $this->loja->unidade_id);
         $out = [];
         foreach ($produtoIds as $id) {
             $out[$id] = max(0.0, (float) ($porEstoque[$id][$estoque] ?? 0) - (float) ($reservado[$id] ?? 0));

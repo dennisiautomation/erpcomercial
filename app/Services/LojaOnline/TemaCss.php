@@ -103,7 +103,7 @@ class TemaCss
             '--fonte-titulo' => $fontes[$tema['fonte_titulo']][1] ?? $fontes['sistema'][1],
             '--fonte-texto' => $fontes[$tema['fonte_texto']][1] ?? $fontes['sistema'][1],
             // Preço: fontes de alto contraste (Bodoni) leem mal em números pequenos — o preço usa a de texto.
-            '--fonte-preco' => $fontes[in_array($tema['fonte_titulo'], ['bodoni', 'gilda'], true) ? $tema['fonte_texto'] : $tema['fonte_titulo']][1] ?? $fontes['sistema'][1],
+            '--fonte-preco' => $fontes[in_array($tema['fonte_titulo'], ['bodoni', 'bodonistilo', 'gilda'], true) ? $tema['fonte_texto'] : $tema['fonte_titulo']][1] ?? $fontes['sistema'][1],
             '--raio' => ((int) $tema['raio']) . 'px',
             '--raio-botao' => match ($tema['botao']) {
                 'reto' => '0px', 'pilula' => '999px', default => min(12, max(6, (int) $tema['raio'])) . 'px',

@@ -190,4 +190,42 @@
 .lj-loja__cidade{text-transform:uppercase;letter-spacing:.08em;font-size:.75rem!important;font-weight:600}
 .lj-loja__acoes{display:flex;flex-wrap:wrap;gap:.4rem 1rem;margin-top:.7rem!important}
 .lj-loja__acoes a{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+
+/* ── 02/12/2026: retirada em mais de uma loja (fechamento) ── */
+.lj-retirar{margin-top:1.1rem}
+.lj-retirar__titulo{font-weight:700;margin:0 0 .6rem}
+.lj-retirar__loja small{display:block}
+.lj-retirar__loja[data-indisponivel]{cursor:not-allowed;background:var(--quadro)}
+.lj-retirar__loja[data-indisponivel] strong,.lj-retirar__loja[data-indisponivel] em{color:var(--suave);font-weight:600}
+.lj-retirar__falta{color:var(--erro)!important}
+
+/* ── 02/12/2026: Nossas lojas com mapa (bloco lojas_mapa) ── */
+.lj-mapa{padding-block:clamp(2rem,5vw,3.5rem)}
+.lj-mapa__cabeca{margin-bottom:1.4rem;max-width:44rem}
+.lj-mapa__cabeca p{margin:.4rem 0 0;color:var(--suave)}
+.lj-mapa__corpo{display:grid;gap:1rem}
+@media (min-width:900px){.lj-mapa__corpo[data-com-mapa]{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:stretch}}
+.lj-mapa__tela{position:relative;min-height:340px;border-radius:var(--raio);overflow:hidden;background:var(--quadro);isolation:isolate}
+@media (min-width:900px){.lj-mapa__tela{min-height:520px}}
+.lj-mapa__tela > div{position:absolute;inset:0}
+.lj-mapa__espera{display:grid;place-items:center;color:var(--suave);font-size:.9rem}
+.lj-mapa__lista{list-style:none;margin:0;padding:0;display:grid;gap:.6rem;align-content:start}
+@media (min-width:900px){.lj-mapa__corpo[data-com-mapa] .lj-mapa__lista{max-height:520px;overflow-y:auto;padding-right:4px}}
+.lj-mapa__corpo:not([data-com-mapa]) .lj-mapa__lista{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.lj-mapa__loja{position:relative;display:grid;grid-template-columns:auto 1fr;gap:.2rem .9rem;padding:1rem 1.1rem;border-radius:var(--raio);background:var(--quadro);border:1.5px solid transparent;text-align:left;width:100%;font:inherit;color:inherit}
+button.lj-mapa__foco{all:unset;cursor:pointer;display:block}
+button.lj-mapa__foco:focus-visible{outline:2px solid var(--marca-tinta);outline-offset:3px;border-radius:4px}
+.lj-mapa__loja[data-ativa]{border-color:var(--texto);background:var(--fundo)}
+.lj-mapa__n{grid-row:1/span 4;font-family:var(--fonte-titulo);font-size:1.5rem;line-height:1;font-variant-numeric:tabular-nums;opacity:.55;padding-top:.15rem}
+.lj-mapa__loja h3{margin:0;font-size:1.1rem;line-height:1.25}
+.lj-mapa__loja p{margin:0;font-size:.92rem;color:var(--suave)}
+.lj-mapa__selo{display:inline-flex;align-items:center;gap:.35rem;font-size:.75rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ok);margin-top:.15rem}
+.lj-mapa__acoes{display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;margin-top:.45rem!important}
+.lj-mapa__acoes a{color:var(--texto);font-weight:600;text-decoration:underline;text-underline-offset:3px;font-size:.9rem}
+.lj-pino{display:grid;place-items:center;width:34px;height:34px;border-radius:50% 50% 50% 4px;rotate:-45deg;background:var(--marca);color:var(--sobre-marca);border:2px solid var(--fundo);box-shadow:0 3px 10px rgb(0 0 0/.28);font-weight:700;font-size:.85rem}
+.lj-pino span{rotate:45deg}
+.lj-pino[data-ativo]{scale:1.25;z-index:2}
+.lj-mapa .leaflet-container{font:inherit;background:var(--quadro)}
+.lj-mapa .leaflet-popup-content{margin:.7rem .9rem;font-size:.9rem;line-height:1.4}
+.lj-mapa .leaflet-popup-content strong{display:block;font-size:1rem}
 </style>

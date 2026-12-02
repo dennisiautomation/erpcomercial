@@ -52,7 +52,7 @@
                     <label class="lj-opcao">
                         <input type="radio" name="entrega" value="retirada" @checked($entregaPadrao === 'retirada')>
                         <span><strong>Retirar na loja</strong>
-                        <small>{{ $unidade ? collect([trim(($unidade->logradouro ?? '') . ' ' . ($unidade->numero ?? '')), $unidade->bairro, $unidade->cidade])->filter()->implode(', ') ?: $unidade->nome : 'Sem frete' }}</small></span>
+                        <small>@if($lojasRetirada->isNotEmpty())Você escolhe em qual das {{ $lojasRetirada->count() }} lojas @else{{ $unidade ? collect([trim(($unidade->logradouro ?? '') . ' ' . ($unidade->numero ?? '')), $unidade->bairro, $unidade->cidade])->filter()->implode(', ') ?: $unidade->nome : 'Sem frete' }}@endif</small></span>
                         <em>Grátis</em>
                     </label>
                     @endif
@@ -64,6 +64,31 @@
                     @endif
                 </div>
                 @error('entrega')<p class="lj-erro">{{ $message }}</p>@enderror
+
+                @if($lojasRetirada->isNotEmpty())
+                {{-- 02/12/2026: retirada em mais de uma loja. Só dá para escolher a que tem todas as peças do carrinho. --}}
+                <div class="lj-retirar" data-lj-retirar @if($entregaPadrao !== 'retirada') hidden @endif>
+                    <p class="lj-retirar__titulo" id="lj-retirar-t">Em qual loja você retira?</p>
+                    <div class="lj-opcoes" role="radiogroup" aria-labelledby="lj-retirar-t">
+                        @foreach($lojasRetirada as $l)
+                            @php($tem = $temNasLojas[$l['id']] ?? ['ok' => false, 'faltam' => []])
+                            <label class="lj-opcao lj-retirar__loja" @unless($tem['ok']) data-indisponivel @endunless>
+                                <input type="radio" name="retirada_unidade_id" value="{{ $l['id'] }}" @checked((int) old('retirada_unidade_id') === $l['id'] && $tem['ok']) @disabled(! $tem['ok'])>
+                                <span><strong>{{ $l['nome'] }}</strong>
+                                    <small>{{ $l['endereco'] }}</small>
+                                    @if($l['horario'] !== '')<small><i class="bi bi-clock" aria-hidden="true"></i> {{ $l['horario'] }}</small>@endif
+                                    @unless($tem['ok'])<small class="lj-retirar__falta">Não tem lá: {{ implode(', ', array_slice($tem['faltam'], 0, 2)) }}@if(count($tem['faltam']) > 2) e mais {{ count($tem['faltam']) - 2 }}@endif</small>@endunless
+                                </span>
+                                <em>{{ $tem['ok'] ? 'Grátis' : 'Sem a peça' }}</em>
+                            </label>
+                        @endforeach
+                    </div>
+                    @if(collect($temNasLojas)->where('ok', true)->isEmpty())
+                        <p class="lj-aviso lj-aviso--nota" style="margin-top:.8rem"><i class="bi bi-info-circle" aria-hidden="true"></i><span>Nenhuma loja tem todas as peças deste pedido juntas. @if($loja->opcao('entrega'))Receba no endereço ou tire uma peça do carrinho.@else Tire uma peça do carrinho para retirar.@endif</span></p>
+                    @endif
+                    @error('retirada_unidade_id')<p class="lj-erro">{{ $message }}</p>@enderror
+                </div>
+                @endif
 
                 <div data-lj-endereco @if($entregaPadrao !== 'entrega') hidden @endif style="margin-top:1.2rem">
                     <div class="lj-form">
@@ -181,6 +206,7 @@
     ['email', 'telefone'].forEach(function (n) { f.elements[n].addEventListener('blur', lembrar); });
     if (f.elements.email.value || f.elements.telefone.value) setTimeout(lembrar, 1500);
     var bloco = f.querySelector('[data-lj-endereco]');
+    var retirar = f.querySelector('[data-lj-retirar]');
     var fretes = f.querySelector('[data-lj-fretes]');
     var valorEl = f.querySelector('[data-lj-frete-valor]');
     var totalEl = f.querySelector('[data-lj-total]');
@@ -200,6 +226,7 @@
     function aoTrocarModo() {
         var m = modo();
         bloco.hidden = m !== 'entrega';
+        if (retirar) retirar.hidden = m !== 'retirada';
         if (m === 'retirada') pintar(0, 'Grátis (retirada)');
         else if (m === 'entrega') { if (fretes.querySelector('input:checked')) aoEscolherFrete(); else pintar(0, 'informe o CEP'); }
         else pintar(0, '—');

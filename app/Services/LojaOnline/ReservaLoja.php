@@ -23,8 +23,14 @@ use Illuminate\Support\Facades\DB;
  */
 class ReservaLoja
 {
-    /** @return array<int, float> produto_id => quantidade reservada */
-    public static function porProduto(LojaOnline $loja, ?array $produtoIds = null): array
+    /**
+     * 02/12/2026: com retirada em mais de uma loja, o pedido nasce na unidade da retirada —
+     * `$unidadeId` limita a conta aos pedidos daquela unidade (a reserva de uma loja não
+     * tira saldo da outra). Sem ele, soma a empresa inteira (painel de pedidos).
+     *
+     * @return array<int, float> produto_id => quantidade reservada
+     */
+    public static function porProduto(LojaOnline $loja, ?array $produtoIds = null, ?int $unidadeId = null): array
     {
         if ($produtoIds === []) {
             return [];
@@ -46,6 +52,9 @@ class ReservaLoja
             });
         if ($produtoIds !== null) {
             $q->whereIn('i.produto_id', $produtoIds);
+        }
+        if ($unidadeId !== null) {
+            $q->where('p.unidade_id', $unidadeId);
         }
 
         return $q->groupBy('i.produto_id')->selectRaw('i.produto_id, SUM(i.quantidade) as qtd')
