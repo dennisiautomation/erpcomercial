@@ -522,6 +522,9 @@ class VendaController extends Controller
 
         $brl = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
         $mensagem = 'Venda cancelada: o estoque voltou e as contas a receber foram canceladas.';
+        if (! empty($resultado['pedido'])) {
+            $mensagem .= ' O Pedido #' . $resultado['pedido']->numero . ' desta venda foi cancelado junto.';
+        }
         if ($resultado['apos_fechamento'] && $resultado['caixa_venda']) {
             $cx = $resultado['caixa_venda'];
             $mensagem .= ' O caixa dela já estava fechado: o cancelamento ficou registrado no caixa nº ' . $cx->numero_caixa

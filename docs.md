@@ -11494,3 +11494,45 @@ ao cancelar a troca, com escolha do estoque) e `Pos/PosCupomService.php` (20/11 
   selo e 200.
 - **Rollback:** `~/erp-backups/pre-selo-stone-20261202/` (as 2 views antigas) por cima de `/var/www/resources/views/site/` →
   `view:cache` + `kill -USR2 32`.
+
+## Cancelar pedido faturado cancela a venda junto (02/12/2026, vídeo do Pedro, STILO VINTE) — branch `cancelar-pedido-faturado-02dez`
+
+**Caso (vídeo do Pedro, 02/12 08:47):** "Duas vendas foram canceladas aqui em pedidos, mas em vendas elas não cancelam
+automaticamente. É cancelar em pedidos e cancelar em vendas?" Loja 04 PRIME MATRIZ, pedidos #108 e #109 (WhatsApp, Jessiane,
+R$ 360 cada, PIX Cora online), faturados em 01/12 às 17:25 e 17:28 (vendas 4189 e 4190) e cancelados às 17:26 e 17:38.
+A venda 4189 foi cancelada à mão em 02/12 08:22 ("Erro vendedora"); **a 4190 seguia concluída** (estoque baixado, R$ 360 no caixa).
+
+**Causa:** `PedidoController::updateStatus` deixava faturado → cancelado só trocando `pedidos.status`. Não cancelava a venda, não
+devolvia estoque nem tirava do caixa. Os outros caminhos (maquininha, agente, loja online) já recusavam: "pedido faturado se cancela
+pela venda". E, ao contrário, cancelar a venda deixava o pedido "Faturado".
+
+**Regra nova — um caminho só: o pedido faturado se cancela PELA VENDA.**
+- `VendaCancelamentoService::cancelar`: venda com `pedido_id` cujo pedido está `faturado` ou `entregue` → o pedido vira `cancelado`
+  na mesma transação (`cancelarPedidoDaVenda`, registro `cancelado_pela_venda` na auditoria com venda, situação anterior e motivo).
+  Pedido em outra situação (já cancelado) não muda. O resultado traz `pedido`; a mensagem da venda diz "O Pedido #N desta venda
+  foi cancelado junto". Vale para a tela de Vendas e para o app da maquininha (os dois passam pelo serviço).
+- `PedidoController::updateStatus`: cancelar pedido com venda não cancelada (`PedidoController::vendaViva`) **não grava nada** e leva
+  para `vendas/{id}?cancelar=1` (abre a janela de cancelar a venda: motivo, caixa fechado, dinheiro da gaveta, nota, comissão).
+- Tela do pedido (`pedidos/show`): faturado com venda → botão **"Cancelar Pedido e Venda #N"** (só quem tem `vendas.excluir` e
+  dentro do limite de dias; os demais leem "peça ao gerente ou ao dono"). Pedido **já cancelado com a venda viva** (o dado de antes
+  desta regra) mostra um aviso amarelo com o botão "Cancelar a Venda #N".
+- Janela de cancelar da venda (`vendas/show`): quando a venda veio de pedido faturado/entregue, diz que o pedido é cancelado junto.
+- Pedido rascunho/confirmado (sem venda) cancela como antes.
+
+**Medido em produção (02/12, só leitura):** pedido cancelado com venda viva = **2 casos, ambos STILO**: #109 → venda 4190 (R$ 360,
+01/12) e #103 → venda 3090 (R$ 40, 21/11). Venda cancelada com o pedido ainda faturado/entregue = 6 casos antigos, todos STILO
+(pedidos 3, 4, 59, 23, 108, 124). **Nada disso foi mexido**: depois da subida, os 2 primeiros aparecem com o aviso na tela do
+pedido para a loja cancelar a venda (mexe em caixa: decisão da loja). Os 6 só ficam com a situação do pedido errada.
+
+**Validação** (`scripts/validar-cancelar-pedido-faturado-02dez.sh`, roda `tests/Feature/App/CancelarPedidoFaturadoTest.php` num
+MySQL e pgvector descartáveis em memória, `mysql-pedfat`/`vector-pedfat`, rede da homologação da cafeteria):
+**antes (`main` dac3c35 + o teste) 3 ✅ / 5 ❌ → depois 8 ✅ / 0 ❌.** Os 3 que já passavam são o que não podia mudar (pedido sem
+venda cancela como antes, venda sem pedido cancela como antes, vendedor sem o botão).
+PHPUnit, suíte inteira: **582 testes, 580 ✅ e só as 2 falhas antigas** (`LoginTest::test_oito_senhas_erradas_travam_o_email`,
+`PdvTest::test_caixa_fechamento_calculates_correctly`). `php -l` nos 4 arquivos PHP alterados, 0 erro; `pedidos/show` e `vendas/show`
+desenhadas pelos testes.
+**Não testado:** navegador (só HTTP pelos testes), app da maquininha num aparelho, venda de pedido com nota fiscal (a regra fiscal não
+foi tocada: nota viva continua barrando o cancelamento da venda, e com isso o do pedido).
+
+**Situação:** commit na branch, **não está em produção**; `main` não mudou. Subida quando o Dennis mandar (copiar os 4 arquivos de
+código + 2 views para o `erp-com-app`, `view:cache` + `php -l` nas compiladas, `kill -USR2` — como as entregas de 01 e 02/12).

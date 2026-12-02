@@ -49,7 +49,7 @@ class VendaCancelamentoService
      *                           própria troca (ele já tratou estoque/vale dela).
      * @param array $opcoes      motivo (string), sem_abrir_caixa (bool), dinheiro_da_gaveta
      *                           (bool|null) e caixa_gaveta_id (int|null) — ver a classe.
-     * @return array{apos_fechamento: bool, caixa_venda: ?Caixa, caixa_gaveta: ?Caixa, valor_gaveta: float, comissao_cancelada: float, comissao_paga: float}
+     * @return array{apos_fechamento: bool, caixa_venda: ?Caixa, caixa_gaveta: ?Caixa, valor_gaveta: float, comissao_cancelada: float, comissao_paga: float, pedido: ?\App\Models\Pedido}
      * @throws VendaNaoCancelavelException
      */
     public function cancelar(Venda $venda, int $userId, bool $liberaTroca = false, bool $ignorarNotaVencida = false, array $opcoes = []): array
@@ -158,6 +158,7 @@ class VendaCancelamentoService
             'valor_gaveta'       => 0.0,
             'comissao_cancelada' => 0.0,
             'comissao_paga'      => 0.0,
+            'pedido'             => null,
         ];
 
         DB::transaction(function () use ($venda, $entradas, $destino, $caixaGaveta, $userId, $motivo, &$resultado) {
@@ -280,9 +281,42 @@ class VendaCancelamentoService
                 'cancelada_por'       => $userId,
                 'cancelamento_motivo' => $motivo,
             ]);
+
+            // Venda que veio de pedido (02/12/2026, chamado do Pedro — STILO): o pedido
+            // faturado/entregue é cancelado junto. Antes o pedido seguia "Faturado" e,
+            // pelo outro lado, cancelar o pedido não desfazia a venda. Cancelar a venda
+            // é o ÚNICO caminho do pedido faturado (a tela do pedido manda para cá).
+            $resultado['pedido'] = $this->cancelarPedidoDaVenda($venda, $userId, $motivo);
         });
 
         return $resultado;
+    }
+
+    /**
+     * Pedido faturado/entregue da venda passa a cancelado (02/12/2026). Pedido já
+     * cancelado (o caso de antes desta regra) ou em outra situação não muda.
+     * Devolve o pedido cancelado agora, ou null.
+     */
+    private function cancelarPedidoDaVenda(Venda $venda, int $userId, ?string $motivo): ?\App\Models\Pedido
+    {
+        if (! $venda->pedido_id) {
+            return null;
+        }
+        $pedido = \App\Models\Pedido::withoutGlobalScopes()->lockForUpdate()->find($venda->pedido_id);
+        if (! $pedido || ! in_array($pedido->status, [\App\Enums\StatusPedido::Faturado, \App\Enums\StatusPedido::Entregue], true)) {
+            return null;
+        }
+        $de = $pedido->status->value;
+        $pedido->update(['status' => \App\Enums\StatusPedido::Cancelado]);
+
+        activity('Pedido')
+            ->performedOn($pedido)
+            ->causedBy(User::withoutGlobalScopes()->find($userId))
+            ->event('cancelado_pela_venda')
+            ->withProperties(['empresa_id' => $pedido->empresa_id, 'venda_id' => $venda->id, 'de' => $de, 'motivo' => $motivo])
+            ->log("Pedido #{$pedido->numero} cancelado junto com a Venda #{$venda->numero}");
+
+        return $pedido;
     }
 
     /** Movimento em dinheiro em espécie (sem forma gravada = dinheiro, como no resumo do caixa). */

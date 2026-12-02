@@ -265,7 +265,13 @@ class PedidoController extends Controller
             );
         }
 
-        return view('app.pedidos.show', compact('pedido', 'fiscalPedido', 'formaSugerida', 'quadroOrcamento', 'formasFaturar', 'vendedoresTroca'));
+        // Cancelar pedido faturado = cancelar a venda dele (02/12/2026)
+        $vendaViva = in_array($pedido->status, [StatusPedido::Faturado, StatusPedido::Cancelado], true) ? self::vendaViva($pedido) : null;
+        $podeCancelarVenda = $vendaViva
+            && \App\Http\Middleware\CheckPermission::canUser(auth()->user(), 'vendas', 'excluir')
+            && ! \App\Services\VendaCancelamentoService::foraDoLimite($vendaViva, auth()->user());
+
+        return view('app.pedidos.show', compact('pedido', 'fiscalPedido', 'formaSugerida', 'quadroOrcamento', 'formasFaturar', 'vendedoresTroca', 'vendaViva', 'podeCancelarVenda'));
     }
 
     /**
@@ -490,6 +496,17 @@ class PedidoController extends Controller
         return null;
     }
 
+    /** A venda NÃO cancelada que faturou o pedido (02/12/2026), ou null. */
+    public static function vendaViva(Pedido $pedido): ?Venda
+    {
+        return Venda::withoutGlobalScope(\App\Scopes\UnidadeScope::class)
+            ->where('empresa_id', $pedido->empresa_id)
+            ->where('pedido_id', $pedido->id)
+            ->where('status', '!=', \App\Enums\StatusVenda::Cancelada->value)
+            ->latest('id')
+            ->first();
+    }
+
     public function updateStatus(Request $request, Pedido $pedido)
     {
         $request->validate([
@@ -510,6 +527,14 @@ class PedidoController extends Controller
         $permitidas = $transicoes[$pedido->status->value] ?? [];
         if (!in_array($novoStatus->value, $permitidas)) {
             return back()->with('error', "Transicao de {$pedido->status->label()} para {$novoStatus->label()} nao permitida.");
+        }
+
+        // Pedido faturado com venda viva (02/12/2026, chamado do Pedro — STILO): só
+        // trocar o status deixava a venda concluída, com estoque baixado e valor no
+        // caixa. Cancela-se pela venda, que devolve tudo e cancela o pedido junto.
+        if ($novoStatus === StatusPedido::Cancelado && ($vendaViva = self::vendaViva($pedido))) {
+            return redirect()->route('app.vendas.show', ['venda' => $vendaViva, 'cancelar' => 1])
+                ->with('error', "O Pedido #{$pedido->numero} já foi faturado na Venda #{$vendaViva->numero}. Cancele a venda aqui: o estoque e o caixa voltam e o pedido é cancelado junto.");
         }
 
         DB::transaction(function () use ($pedido, $novoStatus) {

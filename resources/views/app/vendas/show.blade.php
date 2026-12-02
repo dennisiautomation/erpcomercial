@@ -526,6 +526,9 @@
             <div class="modal-body">
                 <p class="mb-2">
                     O estoque volta, as contas a receber são canceladas e o valor sai do caixa na mesma forma de pagamento (vale volta ao saldo).
+                    @if($venda->pedido && in_array($venda->pedido->status->value, ['faturado', 'entregue']))
+                        O <strong>Pedido #{{ $venda->pedido->numero }}</strong> desta venda é cancelado junto.
+                    @endif
                     <strong>O sistema não devolve o dinheiro ao cliente:</strong> PIX e cartão, estorne no banco ou na maquininha.
                 </p>
 

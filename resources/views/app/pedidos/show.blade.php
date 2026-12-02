@@ -87,6 +87,22 @@
     </div>
 </div>
 
+{{-- Pedido cancelado antes de 02/12/2026 com a venda ainda concluída: falta cancelar a venda --}}
+@if($pedido->status->value === 'cancelado' && $vendaViva)
+    <div class="alert alert-warning d-flex align-items-center gap-3 flex-wrap mb-4" role="alert">
+        <i class="bi bi-exclamation-triangle fs-4"></i>
+        <div class="flex-fill">
+            <strong>A Venda #{{ $vendaViva->numero }} deste pedido continua concluída.</strong>
+            O estoque e o valor no caixa ainda contam. Cancele a venda para desfazer.
+        </div>
+        @if($podeCancelarVenda)
+            <a href="{{ route('app.vendas.show', ['venda' => $vendaViva, 'cancelar' => 1]) }}" class="btn btn-danger">Cancelar a Venda #{{ $vendaViva->numero }}</a>
+        @else
+            <span class="small">Peça ao gerente ou ao dono.</span>
+        @endif
+    </div>
+@endif
+
 {{-- Status Action Buttons --}}
 @if(!in_array($pedido->status->value, ['cancelado', 'entregue']))
     <div class="card border-0 shadow-sm mb-4 border-start border-4 border-primary">
@@ -122,6 +138,17 @@
 
                 <div class="vr d-none d-md-block"></div>
 
+                @if($vendaViva)
+                    {{-- Faturado (02/12/2026): cancela pela venda — estoque e caixa voltam e o pedido cai junto --}}
+                    @if($podeCancelarVenda)
+                        <a href="{{ route('app.vendas.show', ['venda' => $vendaViva, 'cancelar' => 1]) }}" class="btn btn-outline-danger">
+                            <i class="bi bi-x-circle me-1"></i> Cancelar Pedido e Venda #{{ $vendaViva->numero }}
+                        </a>
+                        <span class="small text-muted">O estoque e o caixa voltam e o pedido é cancelado junto.</span>
+                    @else
+                        <span class="small text-muted"><i class="bi bi-lock me-1"></i>Pedido faturado na Venda #{{ $vendaViva->numero }}: para cancelar, peça ao gerente ou ao dono.</span>
+                    @endif
+                @else
                 <form method="POST" action="{{ route('app.pedidos.update-status', $pedido) }}" class="d-inline">
                     @csrf
                     <input type="hidden" name="status" value="cancelado">
@@ -129,6 +156,7 @@
                         <i class="bi bi-x-circle me-1"></i> Cancelar Pedido
                     </button>
                 </form>
+                @endif
             </div>
         </div>
     </div>
