@@ -11644,8 +11644,40 @@ ponto marcado fica só a lista. De onde vêm os quadradinhos: `config('loja_onli
   não tem provedor ligado); "Achar pelo endereço" contra o serviço de verdade dentro do ERP (o ambiente não tem saída; os pontos da
   cópia vieram da mesma consulta feita de fora); aparelho de verdade.
 
+### Situação em 02/12/2026 10:40 BRT — NÃO em produção; branch no GitHub
+- Mostrei as capturas ao Dennis e perguntei se subia. Ele respondeu "Sim, subir", interrompeu e corrigiu: **"Só GitHub, sem produção"**.
+  Então: **nada foi trocado em produção**, o modelo **não** foi aplicado na empresa 3 (a loja 4 segue `vitrine`, `config` vazio, fora
+  do ar) e a branch `loja-stilovinte-02dez` foi enviada ao GitHub **sem mexer na `main`** (`main` = GitHub = produção continua valendo).
+- O que o Dennis viu: capa, página inteira, mapa com a loja escolhida, escolha da loja no fechamento, tela Lojas físicas e a página
+  no celular (`~/erp-validacao/loja-stilovinte-02dez/`). No meio do trabalho ele viu uma captura do celular com o bloco vinho vazio e
+  perguntou "é assim mesmo?": era o defeito da armadilha 138, corrigido antes da entrega.
+
+### Como subir quando o Dennis mandar (troca a quente, SEM migration)
+1. Conferir por md5 que os 16 arquivos alterados do container são iguais à `main`; guardar os de antes, a linha `lojas_online` id 4
+   (JSON) e a foto da imagem (`docker commit`, sem `-q`) em `~/erp-backups/pre-loja-stilovinte-<data>/`.
+2. `git archive HEAD <arquivos> | tar -x` no `erp-com-app`, `chown www-data`, `php -l`, `config:cache` + `route:cache` + `view:cache`
+   como `www-data` (há rota nova e chave nova em `config/loja_online.php`), `php -l` nas views compiladas e `kill -USR2` no php-fpm.
+3. Aplicar o modelo em `/admin/empresas/3` → Integração → Loja online → Modelo exclusivo → Stilo Vinte (ou `StiloVinte::instalar`).
+4. Rodar `scripts/validar-loja-stilovinte-02dez.browser.mjs` não serve em produção (ele fecha pedido): conferir só leitura — público
+   503, prévia logada com o modelo, tela Lojas físicas, Miss Merlinda e Cell Master sem mudança e sem a escolha de loja no fechamento.
+
+Arquivos **alterados** (16): `app/Http/Controllers/App/LojaOnlineGestaoController.php`, `app/Http/Controllers/Loja/CarrinhoController.php`,
+`app/Http/Controllers/Loja/VitrineController.php`, `app/Mail/PedidoLoja.php`, `app/Services/LojaOnline/{CatalogoLoja,CheckoutLoja,ModelosLoja,ReservaLoja,TemaCss}.php`,
+`config/loja_online.php`, `resources/views/app/loja-online/_abas.blade.php`, `resources/views/loja/{finalizar,informacoes,produto}.blade.php`,
+`resources/views/loja/partials/estilo4.blade.php`, `routes/web.php`.
+Arquivos **novos** (18): `app/Services/LojaOnline/LojasFisicas.php`, `app/Services/LojaOnline/Exclusivos/StiloVinte.php`,
+`resources/views/app/loja-online/lojas-fisicas.blade.php`, `resources/views/loja/blocos/lojas_mapa.blade.php`,
+`resources/views/loja/modelos/stilovinte.blade.php` e os 13 de `resources/loja-modelos/stilovinte/` (2 logos, monograma, ícone,
+imagem de compartilhar e 8 fotos de exemplo).
+**Rollback:** copiar os de antes de volta, apagar os novos, `config:cache` + `route:cache` + `view:cache` + USR2; a linha da loja volta
+com o JSON guardado. Pedido de retirada já fechado em outra unidade continua válido (é um pedido comum do ERP).
+
+**O que muda para as outras lojas online ao subir (medido no código, nenhuma está no ar):** a reserva da vitrine passa a contar só
+os pedidos da loja de origem (igual a hoje para quem tem uma loja só de origem); a tela do pedido e o e-mail passam a mostrar a
+unidade DO PEDIDO na retirada; aparece a aba Lojas físicas no painel. Fechamento, vitrine e preço não mudam sem a loja configurar.
+
 ### Pendências (dependem do Dennis / da cliente)
-1. Ordem para subir em produção e aplicar o modelo na empresa 3.
+1. Ordem para subir em produção e aplicar o modelo na empresa 3 (em 02/12 ele mandou segurar).
 2. Nome de cada loja no site e horário: na cópia usei nomes pelo endereço (Riverside Shopping = Av. Ininga 1201, conferido no mapa;
    Dirceu = Itararé; Parque Piauí; Centro · Rui Barbosa / sala 09 / Coelho Rodrigues / Barroso) e horários de exemplo. A loja de Timon não existe no cadastro.
 3. Fotos: nenhum produto tem foto; a capa também espera as fotos da marca. Logo em vetor deixaria o monograma perfeito.
