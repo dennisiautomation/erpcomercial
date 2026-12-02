@@ -11538,7 +11538,7 @@ foi tocada: nota viva continua barrando o cancelamento da venda, e com isso o do
 3 PHP + 2 views para o `erp-com-app` (dono www-data), `php -l` (0 erro), `view:cache` como www-data + `php -l` nas views compiladas
 (0 erro), `kill -USR2 32`. Conferido no ar como o usuário do Pedro (só GET): pedido #109 (id 824) → 200 com o aviso e o botão
 "Cancelar a Venda #4190"; venda 4190 (id 453944) → 200 com a janela de cancelar. Log sem erro depois da subida.
-**`main` e GitHub ainda não levam esta branch** (esperando a ordem do Dennis).
+**Git:** branch reaplicada sobre a `main` de 02/12 (selo Stone, `726fa8a`, só o docs.md em comum), levada à `main` por avanço rápido e enviada ao GitHub em 02/12 (ordem do Dennis "Sim, main e GitHub") → `main` = GitHub = produção.
 **Rollback:** `~/erp-backups/pre-cancelar-pedido-faturado-20261202/` (os 5 arquivos de antes, mesmos caminhos de `/var/www`) →
 `docker cp` de volta + `view:cache` como www-data + `kill -USR2 32`.
 **Pendente com a loja:** cancelar as vendas 4190 (pedido #109) e 3090 (pedido #103) — o aviso aparece na tela de cada pedido.
