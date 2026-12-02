@@ -11479,3 +11479,18 @@ ao cancelar a troca, com escolha do estoque) e `Pos/PosCupomService.php` (20/11 
   requisições depois do reload com 200, sem erro novo no log.
 - **Rollback:** `~/erp-backups/pre-painel-ver-vencidas-20261202/dashboard.blade.php` por cima de
   `/var/www/resources/views/app/dashboard.blade.php` → `view:cache` + `kill -USR2 32`.
+
+## Site: selo "Stone Official Partner" no rodapé (02/12/2026, pedido do Dennis)
+
+**No ar em 02/12/2026**, branch `selo-stone-02dez` (saiu da `main` `dac3c35`).
+
+- **O quê:** o selo de parceiro oficial que o portal de parceiros da Stone entrega, usado direto pelo link deles
+  (`https://storage.googleapis.com/partnerhub_partner_badges_prod/D_6aac6a5d7d28d9540b1c0d07.png`, 1698×812, exibido com 44 px de
+  altura), com link para `https://www.stone.com.br` em nova aba. Classe `.selo-stone`.
+- **Onde:** rodapé de `site/redes.blade.php` (a página inicial, entre o "©" e "Conhecer o sistema completo") e de
+  `site/landing-v2.blade.php` (abaixo da frase da marca). A clássica (`?visual=classico`) ficou sem. Sem CSP no ERP, a imagem
+  externa carrega. O mesmo selo entrou no rodapé do portal `ia365.com.br` (repo `site-ia365`).
+- **Validação:** as 2 views compiladas pelo Blade da produção + `php -l` (0 erro) antes de subir; no ar, `/` e `/?visual=v2` com o
+  selo e 200.
+- **Rollback:** `~/erp-backups/pre-selo-stone-20261202/` (as 2 views antigas) por cima de `/var/www/resources/views/site/` →
+  `view:cache` + `kill -USR2 32`.

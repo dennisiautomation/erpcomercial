@@ -482,7 +482,8 @@ html.js .rv.in{opacity:1;transform:none}
 
 .proof b span,.kp b span{display:inline;font-size:inherit;color:inherit}
 .foot{padding:1.6rem 0 2.2rem;border-top:1px solid var(--sep);font-size:.82rem;color:var(--ink3)}
-.foot .wrap{display:flex;gap:.6rem 1.4rem;flex-wrap:wrap;justify-content:space-between}
+.foot .wrap{display:flex;gap:.6rem 1.4rem;flex-wrap:wrap;justify-content:space-between;align-items:center}
+.selo-stone{display:inline-flex;line-height:0;border-radius:6px;transition:opacity .2s}.selo-stone:hover{opacity:.85}.selo-stone img{height:44px;width:auto;display:block}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.pill{transition:none}}
 </style>
@@ -986,6 +987,7 @@ html.js .rv.in{opacity:1;transform:none}
 <footer class="foot">
   <div class="wrap">
     <span>© {{ date('Y') }} IA365 · ERP Comercial</span>
+    <a class="selo-stone" href="https://www.stone.com.br" target="_blank" rel="noopener" title="Parceiro oficial Stone"><img src="https://storage.googleapis.com/partnerhub_partner_badges_prod/D_6aac6a5d7d28d9540b1c0d07.png" alt="Stone Official Partner" width="92" height="44" loading="lazy" decoding="async"></a>
     <span><a href="{{ route('site.home', ['visual' => 'v2']) }}">Conhecer o sistema completo</a> · contato@ia365.com.br</span>
   </div>
 </footer>

@@ -361,6 +361,7 @@ h1,h2,h3{letter-spacing:-.015em;text-wrap:balance}
 .foot{background:var(--bg2);border-top:1px solid var(--sep);padding-block:2.6rem 2rem;font-size:.82rem;color:var(--ink2)}
 .foot__grid{display:grid;grid-template-columns:1.3fr 1fr 1fr 1.3fr;gap:2rem;margin-bottom:2rem}
 .foot__brand p{margin-top:.7rem;max-width:30ch;text-wrap:pretty}
+.selo-stone{display:inline-flex;line-height:0;border-radius:6px;transition:opacity .2s}.selo-stone:hover{opacity:.85}.selo-stone img{height:44px;width:auto;display:block}
 .foot h4{font-size:.78rem;font-weight:700;color:var(--ink);margin-bottom:.7rem}
 .foot ul{list-style:none;display:flex;flex-direction:column;gap:.45rem}
 .foot a{color:var(--ink2)}
@@ -882,6 +883,7 @@ h1,h2,h3{letter-spacing:-.015em;text-wrap:balance}
       <div class="foot__brand">
         <a class="brand" href="#"><span class="brand__mark">IA</span> ERP Comercial <small>· IA365</small></a>
         <p>O ERP que cuida da nota fiscal pela sua PME, do PDV ao relatório do contador.</p>
+        <p style="margin-top:1rem"><a class="selo-stone" href="https://www.stone.com.br" target="_blank" rel="noopener" title="Parceiro oficial Stone"><img src="https://storage.googleapis.com/partnerhub_partner_badges_prod/D_6aac6a5d7d28d9540b1c0d07.png" alt="Stone Official Partner" width="92" height="44" loading="lazy" decoding="async"></a></p>
       </div>
       <div>
         <h4>Produto</h4>
