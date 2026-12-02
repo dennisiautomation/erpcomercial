@@ -129,6 +129,7 @@
     el.textContent = '';
     var pode = @json($pode), azulejos = @json(config('loja_online.mapa_azulejos'));
     var mapa = L.map(el, {scrollWheelZoom: true});
+    mapa.attributionControl.setPrefix(false);
     L.tileLayer(azulejos, {maxZoom: 19, attribution: '&copy; OpenStreetMap'}).addTo(mapa);
     var cartoes = {}, marcas = {}, escolhida = null, ordem = 0;
     document.querySelectorAll('.lf-loja').forEach(function (c) { cartoes[c.dataset.loja] = {el: c, n: ++ordem}; });

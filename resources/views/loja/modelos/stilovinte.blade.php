@@ -54,7 +54,8 @@
 [data-modelo=stilovinte] .lj-slide[data-tom=cor][data-n="2"]{background:var(--sv-vinho);color:var(--sv-ouro-claro)}
 [data-modelo=stilovinte] .lj-slide[data-tom=cor][data-n="2"]:not(.lj-slide--foto)::before{background:var(--sv-rosa)}
 [data-modelo=stilovinte] .lj-slide__dentro{width:100%}
-[data-modelo=stilovinte] .lj-slide__texto{max-width:min(36rem,50%)}
+[data-modelo=stilovinte] .lj-slide__texto{max-width:min(36rem,100%)}
+[data-modelo=stilovinte] .lj-slide--foto .lj-slide__texto{max-width:min(36rem,46%)}
 [data-modelo=stilovinte] .lj-slide__texto::before{content:"Stilo Vinte por Jamily Sousa";display:block;font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.26em;margin-bottom:1.3rem}
 [data-modelo=stilovinte] .lj-slide h1,[data-modelo=stilovinte] .lj-slide h2{font-family:var(--fonte-titulo);font-weight:500;font-size:clamp(2.8rem,6.2vw,5.4rem);letter-spacing:-.025em;line-height:.98}
 [data-modelo=stilovinte] .lj-slide p{font-size:clamp(1rem,1.5vw,1.15rem);opacity:1;color:color-mix(in oklab,currentColor 88%,transparent)}
@@ -69,9 +70,9 @@
   [data-modelo=stilovinte] .lj-carrossel,[data-modelo=stilovinte] .lj-carrossel[data-altura=alta]{--alt:auto}
   [data-modelo=stilovinte] .lj-slide{flex-direction:column;align-items:stretch}
   [data-modelo=stilovinte] .lj-slide:not(.lj-slide--foto)::before{position:relative;inset:auto;order:2;width:100%;height:210px;clip-path:polygon(0 26%,100% 0,100% 100%,0 100%)}
-  [data-modelo=stilovinte] .lj-slide:not(.lj-slide--foto)::after{top:auto;bottom:0;width:100%;height:210px;background-position:50% 62%;background-size:auto 56%}
+  [data-modelo=stilovinte] .lj-slide:not(.lj-slide--foto)::after{top:auto;bottom:0;width:100%;height:210px;background-position:50% 66%;background-size:auto 54%;z-index:1}
   [data-modelo=stilovinte] .lj-slide__img{position:relative;inset:auto;order:2;width:100%;height:300px;clip-path:polygon(0 18%,100% 0,100% 100%,0 100%)}
-  [data-modelo=stilovinte] .lj-slide__texto{max-width:none}
+  [data-modelo=stilovinte] .lj-slide__texto,[data-modelo=stilovinte] .lj-slide--foto .lj-slide__texto{max-width:none}
   [data-modelo=stilovinte] .lj-slide__dentro{padding-block:2.2rem 1.6rem}
   [data-modelo=stilovinte] .lj-slide h1,[data-modelo=stilovinte] .lj-slide h2{font-size:clamp(2.5rem,12vw,3.4rem)}
   [data-modelo=stilovinte] .lj-carrossel__pontos{left:16px;bottom:14px;color:var(--sv-ouro-claro)}
@@ -82,7 +83,7 @@
 [data-modelo=stilovinte] .lj-vantagens{background:var(--sv-rosa-claro);border-radius:0;gap:0;padding-block:.4rem}
 [data-modelo=stilovinte] .lj-vantagens > div{padding:1.1rem 1.4rem;position:relative}
 [data-modelo=stilovinte] .lj-vantagens > div i{color:var(--sv-vinho);font-size:1.5rem}
-[data-modelo=stilovinte] .lj-vantagens strong{text-transform:uppercase;letter-spacing:.1em;font-size:.76rem;font-weight:700}
+[data-modelo=stilovinte] .lj-vantagens strong{font-family:var(--fonte-texto);text-transform:uppercase;letter-spacing:.1em;font-size:.76rem;font-weight:700}
 [data-modelo=stilovinte] .lj-vantagens span{color:color-mix(in oklab,var(--sv-tinta) 78%,var(--sv-rosa-claro))}
 @media (min-width:760px){[data-modelo=stilovinte] .lj-vantagens > div + div::before{content:"";position:absolute;left:0;top:24%;bottom:24%;width:1px;background:var(--sv-ouro);transform:skewX(-20deg)}}
 
@@ -119,7 +120,7 @@
 [data-modelo=stilovinte] .lj-mapa__n{font-family:var(--fonte-titulo);font-style:italic;font-size:1.7rem;color:var(--sv-ouro);opacity:1}
 [data-modelo=stilovinte] .lj-mapa__loja h3{font-family:var(--fonte-titulo);font-size:1.45rem;color:#fff}
 [data-modelo=stilovinte] .lj-mapa__loja p{color:color-mix(in oklab,var(--sv-ouro-claro) 86%,var(--sv-vinho-fundo))}
-[data-modelo=stilovinte] .lj-mapa__selo{color:var(--sv-rosa)}
+[data-modelo=stilovinte] .lj-mapa__selo{color:var(--sv-rosa);text-transform:none;letter-spacing:0;font-size:.86rem;font-weight:600}
 [data-modelo=stilovinte] .lj-mapa__acoes a{color:#fff}
 [data-modelo=stilovinte] .lj-mapa__acoes a:hover{color:var(--sv-rosa)}
 [data-modelo=stilovinte] button.lj-mapa__foco:hover{color:var(--sv-rosa)}

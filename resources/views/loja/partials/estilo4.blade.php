@@ -216,7 +216,8 @@
 button.lj-mapa__foco{all:unset;cursor:pointer;display:block}
 button.lj-mapa__foco:focus-visible{outline:2px solid var(--marca-tinta);outline-offset:3px;border-radius:4px}
 .lj-mapa__loja[data-ativa]{border-color:var(--texto);background:var(--fundo)}
-.lj-mapa__n{grid-row:1/span 4;font-family:var(--fonte-titulo);font-size:1.5rem;line-height:1;font-variant-numeric:tabular-nums;opacity:.55;padding-top:.15rem}
+.lj-mapa__loja > :not(.lj-mapa__n){grid-column:2;min-width:0}
+.lj-mapa__n{grid-column:1;grid-row:1/span 6;font-family:var(--fonte-titulo);font-size:1.5rem;line-height:1;font-variant-numeric:tabular-nums;opacity:.55;padding-top:.15rem}
 .lj-mapa__loja h3{margin:0;font-size:1.1rem;line-height:1.25}
 .lj-mapa__loja p{margin:0;font-size:.92rem;color:var(--suave)}
 .lj-mapa__selo{display:inline-flex;align-items:center;gap:.35rem;font-size:.75rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--ok);margin-top:.15rem}

@@ -63,6 +63,7 @@
         baixar().then(function () {
             tela.textContent = ''; tela.classList.remove('lj-mapa__espera');
             var mapa = L.map(tela, {scrollWheelZoom: false, zoomControl: true, attributionControl: true});
+            mapa.attributionControl.setPrefix(false);
             L.tileLayer(tela.dataset.azulejos, {maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'}).addTo(mapa);
             function ativar(id, voar) {
                 secao.querySelectorAll('[data-lj-mapa-loja]').forEach(function (li) { li.toggleAttribute('data-ativa', li.dataset.ljMapaLoja === String(id)); });

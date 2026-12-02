@@ -11557,3 +11557,97 @@ comissão), motivo "Pedido #N cancelado antes de 02/12, quando cancelar o pedido
 - **Armadilha:** pela linha de comando (tinker) o `SaldoEstoque::registrar` usa `auth()->id()`; sem `auth()->login(...)` antes, o
   cancelamento falha em `estoque_movimentacoes.user_id` nulo (a transação volta inteira, nada fica gravado).
 - Os 6 casos antigos de venda cancelada com o pedido ainda "Faturado/Entregue" (STILO) não foram mexidos.
+
+
+---
+
+## Loja online: lojas físicas no mapa, retirada por unidade e modelo exclusivo STILO VINTE (02/12/2026) — branch `loja-stilovinte-02dez`, NÃO está em produção
+
+**Pedido do Dennis (02/12):** a STILO VINTE (empresa 3, J S COMERCIO E VAREJO) teve a loja online liberada; quer layout só dela,
+integrado ao ERP, com o mapa das unidades e a opção de **retirar em uma das unidades**. Referência que a cliente passou:
+`nabellastore.com.br` (logo no centro, barra de categorias, capa, vantagens, lançamentos, categorias, lojas físicas, novidades).
+Instagram `@lojastilovinte`. Pergunta feita e respondida em 02/12: na retirada o site vende o **estoque da unidade escolhida**.
+
+**Onde cada coisa vive: a REGRA das lojas físicas é da loja, em `lojas_online.config['lojas_fisicas'][unidade_id]` (mostrar, nome,
+retirada, horario, lat, lng), lida só por `App\Services\LojaOnline\LojasFisicas` e editada em Loja online → Lojas físicas; endereço e
+telefone continuam no cadastro da loja no ERP. O VISUAL é o modelo exclusivo `stilovinte`. Nada gravado = como sempre foi (retirada
+só na loja de origem, sem escolha).**
+
+### O que encontrei na empresa 3 (produção, só leitura, 02/12)
+- Loja online id 4, slug `stilo-vinte`: liberada 02/12 09:31, **fora do ar**, modelo `vitrine`, loja de origem 9 (01 Matriz JS), `config` vazio.
+- 8 lojas ativas, todas em Teresina; 6 vendem (9, 10, 13, 14, 15, 16: de R$ 40 mil a R$ 89 mil em 30 dias cada), a 17 (Barroso) e a 18
+  (Outlet) quase sem estoque. O Instagram fala em "6 lojas, Teresina-PI e Timon-MA"; **não há loja de Timon no cadastro**.
+- 418 produtos ativos: **nenhum com foto, nenhum com categoria, nenhum com descrição, nenhum marcado para a loja, nenhuma grade**.
+- Nenhum provedor ligado (`empresa_gateways` vazio): sem PIX, cartão nem entrega calculada — hoje a loja só fecharia "a combinar".
+- 524 pedidos pelo WhatsApp em 60 dias: a venda a distância deles hoje é por vendedora, uma por loja (links na bio).
+
+### Retirada por unidade (vale para qualquer loja que ligar)
+| Onde | O quê |
+|---|---|
+| `LojasFisicas::todas/visiveis/deRetirada` | lojas ativas da empresa + o que o site sabe de cada uma. Padrão sem nada gravado: todas aparecem, retirada só na origem |
+| `LojasFisicas::temEscolha` | a cliente escolhe a loja quando há mais de uma de retirada (ou a única não é a origem). Fora disso o fechamento é o antigo |
+| `LojasFisicas::saldos/disponibilidade/ondeTem` | saldo no **estoque de venda da unidade** (na origem, o estoque escolhido da loja online) menos a reserva dos pedidos online **daquela unidade** |
+| `ReservaLoja::porProduto(..., $unidadeId)` | a reserva passou a ser por unidade; a vitrine desconta só a da loja de origem |
+| `CarrinhoController::finalizar/fechar` | tela lista as lojas (`lojasRetirada`, `temNasLojas`); `retirada_unidade_id` obrigatório na retirada; loja sem todas as peças vem desligada e, no envio direto, é recusada com "Falta lá: …" |
+| `CheckoutLoja::criarPedido` | o pedido **nasce na unidade da retirada** (`unidade_id`; `estoque_id` nulo fora da origem) e leva "RETIRADA na loja: nome do site (nome do ERP)" nas observações internas. O faturamento (`PedidoController::baixarEstoquePedido`) já baixa do estoque de venda da unidade do pedido |
+| `LojasFisicas::doPedido` | tela do pedido e e-mails mostram a loja da retirada do PEDIDO (antes sempre a de origem) |
+| `loja/produto`, `loja/informacoes` | "Retire na loja: sem frete, em A · B · C" (só as que têm a peça) |
+| Loja online → **Lojas físicas** (`LojaOnlineGestaoController::lojasFisicas/salvarLojasFisicas/localizarLojaFisica`, view `app/loja-online/lojas-fisicas`) | por loja: aparece no site, nome no site, horário, aceita retirada e o ponto no mapa (clicar no mapa, arrastar o pino ou "Achar pelo endereço") |
+
+A vitrine e a entrega no endereço **não mudam**: continuam vendendo o estoque da loja de origem. Peça esgotada na origem aparece
+esgotada, mesmo que outra unidade tenha (limite conhecido desta primeira versão).
+
+### Bloco "Nossas lojas com mapa" (`lojas_mapa`, só de modelo exclusivo)
+`loja/blocos/lojas_mapa.blade.php`: mapa Leaflet 1.9.4 (jsDelivr) + OpenStreetMap, baixado só quando a seção chega perto da tela;
+pinos numerados, lista com endereço, horário, selo "Retire aqui", "Como chegar" e WhatsApp; clicar na loja leva o mapa até ela. Sem
+ponto marcado fica só a lista. De onde vêm os quadradinhos: `config('loja_online.mapa_azulejos')` (`LOJA_ONLINE_MAPA_AZULEJOS`).
+
+### Modelo exclusivo `stilovinte`
+- `app/Services/LojaOnline/Exclusivos/StiloVinte.php`, registrado em `ModelosLoja::exclusivos()`; fontes exclusivas `bodonistilo`
+  (Bodoni Moda com itálico) e `montserrat`.
+- Visual em `loja/modelos/stilovinte.blade.php`: rosa do logo `#eb9bb8` em campos inteiros (topo, capa, novidades), vinho `#5a1428`
+  como tinta e como campo (mapa, rodapé), dourado só em fio e monograma; cortes de painel na inclinação do traço do "SV".
+- Arquivos em `resources/loja-modelos/stilovinte/`: `logo-dourada.png` e `marca.png` (monograma) recortados da imagem que o Dennis
+  mandou (1083 px; borda refeita por ampliação), `logo.png` (a preta que já estava no ERP), `favicon.png`, `compartilhar.jpg` e 8
+  fotos de exemplo (banco de imagens livre, as mesmas do modelo da Miss Merlinda) que só aparecem na PRÉVIA.
+- **A capa não usa foto** (a loja não tem nenhuma no sistema): título + monograma. Com foto enviada pelo editor, ela ocupa o painel cortado.
+- `instalar`: modelo, logo dourado, 10 blocos (faixa, capa, vantagens, lançamentos, categorias, destaques, lojas com mapa, perguntas,
+  redes, novidades), WhatsApp do cadastro, Instagram, textos de busca e rodapé **só onde está em branco**, e `lojas_fisicas` **só se a
+  chave ainda não existe** (todas aparecem; retirada ligada nas que têm estoque de venda).
+- Aplicar: `/admin/empresas/3` → Integração → card Loja online → "Modelo exclusivo" → Stilo Vinte.
+
+### Armadilhas
+- **138. `order` de item flex muda a ordem de PINTURA:** o painel da capa no celular leva `order:2` e passou a cobrir o monograma
+  (`::after` absoluto). Quem tem `order` e precisa ficar por baixo: o de cima ganha `z-index`.
+- **139. `@json(expressão, flags)` do Blade quebra com vírgula dentro da expressão** (ele separa por vírgula). Para atributo, montar o
+  texto no `@php` e imprimir com `{{ }}`.
+- **140. `assertDontSee('data-lj-x')` falha se o seletor aparece no JavaScript da página.** Conferir pelo atributo do HTML
+  (`class="…"`), não pelo nome que o script também usa.
+- **141. Captura de página inteira reinicia a animação da capa** (o navegador redimensiona a janela): crescer a janela antes e esperar.
+- Vale de novo a armadilha do `@php(...)` em linha: em `finalizar.blade.php` não pode entrar bloco `@php … @endphp` (ParseError 500).
+
+### Validação (02/12)
+- `scripts/validar-loja-stilovinte-02dez.sh` (MySQL e pgvector descartáveis próprios; roda `tests/Feature/App/LojaRetiradaUnidadeTest.php`):
+  **10 ✅ / 0 ❌** — loja que não configurou segue igual; lista das lojas com a que não tem a peça desligada; pedido nasce na unidade;
+  sem escolher ou sem a peça não fecha; reserva de uma loja não tira saldo da outra; entrega no endereço não muda; produto diz onde
+  retirar; a tela só grava loja da empresa e recusa ponto fora do Brasil; achar pelo endereço; o modelo é só da loja dona.
+  Com os outros testes da loja online: 52 ✅. Suíte inteira (`FILTRO=""`): **592 testes, 590 ✅ e só as 2 falhas antigas**
+  (`LoginTest::test_oito_senhas_erradas_travam_o_email`, `PdvTest::test_caixa_fechamento_calculates_correctly`).
+- Lint: `php -l` nos PHP alterados, 0 erro; as views novas foram desenhadas pelos testes e pelo navegador.
+- Navegador, ambiente descartável `sv-*` (`~/erp-validacao/loja-stilovinte-02dez/ambiente.sh`: rede interna `sv-net` 10.213.93.0/24 sem
+  saída, cópia diária do banco de 02/12, provedores apagados na cópia, modelo aplicado na empresa 3 e 16 produtos marcados **só na cópia**):
+  `scripts/validar-loja-stilovinte-02dez.browser.mjs` **24 ✅ / 0 ❌** — público 503; modelo, logo, capa e monograma; mapa com 7 lojas
+  e 6 selos de retirada; clicar na loja move o mapa; painel marca o ponto e salva; produto diz onde retirar; fechamento lista as 6
+  lojas, não fecha sem escolher e fecha no Riverside (pedido #144 na unidade 15, `estoque_id` nulo); 390 px sem rolagem lateral;
+  nenhum erro de JavaScript. Capturas: `scripts/loja-stilovinte-capturas.mjs` → `~/erp-validacao/loja-stilovinte-02dez/`.
+- **Não validado:** faturar o pedido de retirada no ERP até a baixa (lido no código, não executado); pagamento e frete reais (a STILO
+  não tem provedor ligado); "Achar pelo endereço" contra o serviço de verdade dentro do ERP (o ambiente não tem saída; os pontos da
+  cópia vieram da mesma consulta feita de fora); aparelho de verdade.
+
+### Pendências (dependem do Dennis / da cliente)
+1. Ordem para subir em produção e aplicar o modelo na empresa 3.
+2. Nome de cada loja no site e horário: na cópia usei nomes pelo endereço (Riverside Shopping = Av. Ininga 1201, conferido no mapa;
+   Dirceu = Itararé; Parque Piauí; Centro · Rui Barbosa / sala 09 / Coelho Rodrigues / Barroso) e horários de exemplo. A loja de Timon não existe no cadastro.
+3. Fotos: nenhum produto tem foto; a capa também espera as fotos da marca. Logo em vetor deixaria o monograma perfeito.
+4. Categorias (nenhuma), marcar produtos, ligar PIX/cartão/entrega em Gestão → Pagamento e entrega, e publicar.
+5. Apagar o ambiente `sv-*` (`ambiente.sh apagar`) e os bancos de teste (`docker rm -f erp-teste-stilo-mysql erp-teste-stilo-vector`).
