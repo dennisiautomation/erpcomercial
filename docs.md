@@ -11541,4 +11541,15 @@ foi tocada: nota viva continua barrando o cancelamento da venda, e com isso o do
 **Git:** branch reaplicada sobre a `main` de 02/12 (selo Stone, `726fa8a`, só o docs.md em comum), levada à `main` por avanço rápido e enviada ao GitHub em 02/12 (ordem do Dennis "Sim, main e GitHub") → `main` = GitHub = produção.
 **Rollback:** `~/erp-backups/pre-cancelar-pedido-faturado-20261202/` (os 5 arquivos de antes, mesmos caminhos de `/var/www`) →
 `docker cp` de volta + `view:cache` como www-data + `kill -USR2 32`.
-**Pendente com a loja:** cancelar as vendas 4190 (pedido #109) e 3090 (pedido #103) — o aviso aparece na tela de cada pedido.
+**As 2 vendas que sobraram — CANCELADAS em 02/12/2026 09:11 BRT** (ordem do Dennis "então cancela a venda"), pelo
+`VendaCancelamentoService` com o Dennis (user 20) logado e `sem_abrir_caixa` (as duas eram PIX, caixas já fechados, sem nota nem
+comissão), motivo "Pedido #N cancelado antes de 02/12, quando cancelar o pedido não cancelava a venda (pedido do Dennis)":
+- **4190** (pedido #109): estorno R$ 360,00 PIX Cora online no caixa 974 marcado depois do fechamento; voltaram 12 un. do produto
+  128 (13 → 25) e 1 do 143 (1 → 2) na unidade 10.
+- **3090** (pedido #103): estorno R$ 40,00 PIX maquineta no caixa 834 marcado depois do fechamento; voltou 1 un. do produto 132
+  (-4 → -3) na unidade 15.
+- Contas a receber das duas → `cancelada`. Pedidos cancelados com venda viva, todas as empresas: **0**.
+- Cópia das linhas de antes (vendas, itens, caixa, contas, pedidos, saldos): `~/erp-backups/pre-cancelar-pedido-faturado-20261202/vendas-4190-3090-antes.json`.
+- **Armadilha:** pela linha de comando (tinker) o `SaldoEstoque::registrar` usa `auth()->id()`; sem `auth()->login(...)` antes, o
+  cancelamento falha em `estoque_movimentacoes.user_id` nulo (a transação volta inteira, nada fica gravado).
+- Os 6 casos antigos de venda cancelada com o pedido ainda "Faturado/Entregue" (STILO) não foram mexidos.
