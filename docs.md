@@ -11850,4 +11850,5 @@ entrada é o `LojaOnlineMiddleware`.**
   versão certa, capa usando `stilovinte-marca.svg` e não mais o PNG, setas na borda; o arquivo responde 200 `image/svg+xml`, é igual
   ao da branch e nasceu na pasta da loja com dono `www-data`; STILO sem link 503; Cell Master e `/login` 200). Nenhum erro novo.
   **Rollback:** os 2 de `arquivos/` de volta + `view:cache` + USR2 (o `marca.svg` pode ficar; ninguém o usa).
-  Produção = branch `loja-stilovinte-02dez` (`0a90295`); `main` e GitHub em `85f2af3` até o Dennis mandar.
+  **Git:** levado à `main` por avanço rápido e enviado ao GitHub em 03/12/2026 (ordem do Dennis: "Sim, main e GitHub") →
+  `main` = GitHub = produção.
