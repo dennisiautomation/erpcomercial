@@ -11819,7 +11819,7 @@ entrada é o `LojaOnlineMiddleware`.**
   (ordem do Dennis: "Sim, main e GitHub") → `main` = GitHub = produção.
 
 
-### Monograma SV da capa em VETOR + setas do carrossel na borda (03/12/2026) — na branch, AINDA NÃO em produção
+### Monograma SV da capa em VETOR + setas do carrossel na borda (03/12/2026) — EM PRODUÇÃO 03/12/2026 08:19 BRT
 **O que o Dennis viu em produção (03/12, print da capa em tela de 1790 px):** "o SV está meio quadrado, sem resolução, a imagem do banner".
 
 - **Causa:** a única imagem do logo que temos é um JPEG de 1083 px e 26 KB, em que o SV tem 247 px de largura e a borda vem
@@ -11843,3 +11843,11 @@ entrada é o `LojaOnlineMiddleware`.**
   olho: `~/erp-validacao/loja-stilovinte-02dez/sv-vetor-duas-versoes.jpg`, `sv-vetor-v1-recorte.jpg`, `sv-vetor-celular.jpg`.
 - **Para subir:** 2 alterados (`app/Services/LojaOnline/Exclusivos/StiloVinte.php`, `resources/views/loja/modelos/stilovinte.blade.php`)
   + 1 novo (`resources/loja-modelos/stilovinte/marca.svg`) → `view:cache` + USR2.
+- **✅ EM PRODUÇÃO 03/12/2026 08:19 BRT** (ordem do Dennis: "Sim, subir"). Os 2 alterados do container conferidos por md5 = `main`
+  (`85f2af3`); os de antes em `~/erp-backups/pre-loja-stilovinte-sv-vetor-20261203/arquivos/`; `deploy.sh` da mesma pasta:
+  `git archive 0a90295` dos 3 arquivos → md5 → `chown www-data` → `php -l` → `view:cache` como `www-data` → `php -l` nas 322 telas
+  compiladas (0 erro) → `kill -USR2 32`. Conferido em produção, sem login, pelos dois links de prévia: **17 ✅ / 0 ❌** (cada link na
+  versão certa, capa usando `stilovinte-marca.svg` e não mais o PNG, setas na borda; o arquivo responde 200 `image/svg+xml`, é igual
+  ao da branch e nasceu na pasta da loja com dono `www-data`; STILO sem link 503; Cell Master e `/login` 200). Nenhum erro novo.
+  **Rollback:** os 2 de `arquivos/` de volta + `view:cache` + USR2 (o `marca.svg` pode ficar; ninguém o usa).
+  Produção = branch `loja-stilovinte-02dez` (`0a90295`); `main` e GitHub em `85f2af3` até o Dennis mandar.
