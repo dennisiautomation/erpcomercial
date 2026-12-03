@@ -39,6 +39,8 @@ body.lj-trava{overflow:hidden}
 .lj-acao > span:not(.lj-conta){font-size:.82rem;font-weight:600;line-height:1}
 .lj-sacola .lj-conta{top:4px;right:auto;left:26px}
 @media (max-width:1099px){.lj-acao > span:not(.lj-conta){display:none}.lj-acao{width:46px;padding:0;justify-content:center}.lj-sacola .lj-conta{left:auto;right:0}}
+/* 03/12/2026: com o logo no CENTRO, busca + logo + botões com texto só cabem acima de 1260 px — entre 1100 e 1259 os botões encostavam no logo */
+@media (min-width:1100px) and (max-width:1259px){[data-cabecalho=centralizado] .lj-acao > span:not(.lj-conta){display:none}[data-cabecalho=centralizado] .lj-acao{width:46px;padding:0;justify-content:center}[data-cabecalho=centralizado] .lj-sacola .lj-conta{left:auto;right:0}}
 .lj-topo__nav{border-top:1px solid color-mix(in oklab,var(--sobre-topo) 10%,var(--topo))}
 .lj-nav{position:relative;overflow:visible;padding:0;gap:0;align-items:stretch;min-height:46px;font-size:.92rem}
 .lj-nav > a{display:flex;align-items:center;padding:0 .95rem;border-bottom:0;font-weight:500;position:relative}

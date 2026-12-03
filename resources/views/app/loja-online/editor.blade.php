@@ -17,6 +17,12 @@
     .ed-modelo{display:block;width:100%;text-align:left;border:1.5px solid var(--border,#e2e8f0);border-radius:.6rem;padding:.6rem;background:#fff;margin-bottom:.6rem;cursor:pointer}
     .ed-modelo:hover{border-color:var(--border-hover,#cbd5e1)}
     .ed-modelo[aria-pressed=true]{border-color:var(--primary,#4f46e5);box-shadow:0 0 0 2px var(--primary-light,#eef2ff)}
+    .ed-versoes{border:1.5px solid var(--primary,#4f46e5);border-radius:.6rem;padding:.7rem .7rem .3rem;margin:-.2rem 0 .9rem;background:var(--primary-light,#eef2ff)}
+    .ed-versao{display:flex;gap:.55rem;align-items:flex-start;width:100%;text-align:left;min-height:2.75rem;border:1.5px solid var(--border,#e2e8f0);border-radius:.5rem;padding:.55rem .65rem;background:#fff;margin-bottom:.4rem;cursor:pointer;font-size:.875rem;line-height:1.3;color:var(--text-primary,#0f172a)}
+    .ed-versao:hover{border-color:var(--border-hover,#cbd5e1)}
+    .ed-versao[aria-checked=true]{border-color:var(--primary,#4f46e5);font-weight:600}
+    .ed-versao[aria-checked=true] i{color:var(--primary,#4f46e5)}
+    .ed-versao:focus-visible{outline:2px solid var(--primary,#4f46e5);outline-offset:2px}
     /* miniatura do modelo: mostra a FORMA (topo, cartão, preço), não só duas cores */
     .ed-amostra{border-radius:.4rem;overflow:hidden;margin-bottom:.5rem;border:1px solid rgb(0 0 0/.1);font-size:0;line-height:0}
     .ed-am__topo{height:12px;display:flex;align-items:center;padding:0 8px}
@@ -262,6 +268,21 @@
                 el('div', {class: 'fw-semibold', text: m.nome + (m.exclusivo ? ' · exclusivo da sua loja' : '') + (m.chave === estado.modelo ? ' — em uso' : '')}),
                 el('div', {class: 'small text-muted', text: m.ramo + '. ' + m.descricao})
             ]));
+            // 03/12/2026: versões do modelo exclusivo (ex.: "Topo da página" do Stilo Vinte) — é aqui que a lojista procura
+            if (m.exclusivo && m.chave === estado.modelo) Object.keys(DADOS.rotulosTemaModelo).forEach(function (chave) {
+                var ops = DADOS.opcoesTema[chave]; if (!ops) return;
+                var grupo = el('div', {class: 'ed-versoes', role: 'radiogroup', 'aria-label': DADOS.rotulosTemaModelo[chave]}, [
+                    el('div', {class: 'fw-semibold small', text: DADOS.rotulosTemaModelo[chave] + ': este modelo tem ' + Object.keys(ops).length + ' versões'}),
+                    el('div', {class: 'small text-muted mb-2', text: 'Trocar a versão não mexe na página que você montou.'})
+                ]);
+                Object.keys(ops).forEach(function (k) {
+                    var ligada = String(estado.tema[chave]) === k;
+                    grupo.appendChild(el('button', {type: 'button', class: 'ed-versao', role: 'radio', 'aria-checked': ligada ? 'true' : 'false', 'data-versao': chave + ':' + k,
+                        onclick: function () { if (String(estado.tema[chave]) === k) return; estado.tema[chave] = k; desenharModelos(); desenharTema(); mudou(); }},
+                        [el('i', {class: 'bi ' + (ligada ? 'bi-record-circle-fill' : 'bi-circle'), 'aria-hidden': 'true'}), el('span', {text: ops[k]})]));
+                });
+                lista.appendChild(grupo);
+            });
         });
     }
     function trocarModelo(m) {
@@ -328,7 +349,7 @@
         Object.keys(DADOS.opcoesTema).forEach(function (chave) {
             var sel = el('select', {class: 'form-select form-select-sm', id: 'ed_' + chave});
             Object.keys(DADOS.opcoesTema[chave]).forEach(function (k) { sel.appendChild(el('option', {value: k, text: DADOS.opcoesTema[chave][k], selected: String(estado.tema[chave]) === k})); });
-            sel.addEventListener('change', function () { estado.tema[chave] = sel.value; mudou(); });
+            sel.addEventListener('change', function () { estado.tema[chave] = sel.value; if (DADOS.rotulosTemaModelo[chave]) desenharModelos(); mudou(); });
             formas.appendChild(el('label', {class: 'form-label small mb-1 mt-2', for: 'ed_' + chave, text: DADOS.rotulosTema[chave] || DADOS.rotulosTemaModelo[chave] || chave}));
             formas.appendChild(sel);
         });

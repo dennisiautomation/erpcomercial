@@ -11752,3 +11752,22 @@ Para a subida: entram +2 arquivos alterados (`app/Http/Controllers/App/LojaOnlin
   "Sim, main e GitHub") → `main` = GitHub = produção.
 - **Falta (da cliente / do Dennis):** conferir nome, horário e o pino de cada loja em Loja online → Lojas físicas (não há loja de
   Timon no cadastro); escolher a versão do topo; fotos e categorias dos produtos; marcar produtos; ligar PIX/cartão/entrega; publicar.
+
+
+### Escolha da versão do topo também na aba Modelo + logo que encostava nos botões (03/12/2026, depois da subida) — na branch, AINDA NÃO em produção
+**O que o Dennis viu em produção (03/12, print do editor):** "no site ficou esta versão, cadê a segunda versão?" Ele estava na aba
+**Modelo**, que só mostrava um cartão "Stilo Vinte"; a escolha existia, mas na aba "Logo, cores e letras" → Formas. No mesmo print o
+logo encostava no botão "Atendimento".
+
+- **Editor (`app/loja-online/editor.blade.php`):** embaixo do cartão do modelo exclusivo EM USO, a aba Modelo mostra as opções que só
+  ele tem ("Topo da página: este modelo tem 2 versões", um botão por versão, `.ed-versoes` / `[data-versao="topo:vinho"]`). É o mesmo
+  dado do campo das Formas (`estado.tema.topo`); um acerta o outro. Vale para qualquer exclusivo que declare `opcoes_tema`.
+- **Cabeçalho com o logo no centro (`loja/partials/estilo3.blade.php`, vale para todo modelo `cabecalho = centralizado`):** os botões
+  com texto (Atendimento, Entrar, Favoritos, Sacola) somam 460 px e só cabem ao lado do logo acima de 1260 px; entre 1100 e 1259 px
+  (a largura da prévia do editor e de notebook pequeno) eles avançavam sobre o logo — 51 px em 1100, 16 px em 1170. Nessa faixa os
+  botões passam a mostrar só o ícone, como já era abaixo de 1100. Modelos com o logo à esquerda (Cell Master, no ar) não mudam.
+- **Validação:** `scripts/validar-loja-stilovinte-topo-03dez.browser.mjs` **28 ✅ / 0 ❌** (aba Modelo com as 2 versões, clicar marca e
+  acerta as Formas, prévia muda; cabeçalho medido em 1024, 1100, 1170, 1240 e 1366 px nas duas versões, logo livre da busca e dos
+  botões). Testes da loja online: 53 ✅ / 0 ❌. Captura: `~/erp-validacao/loja-stilovinte-02dez/editor-aba-modelo-versoes.jpg`.
+- **Para subir:** só 2 telas (`resources/views/app/loja-online/editor.blade.php`, `resources/views/loja/partials/estilo3.blade.php`) →
+  `view:cache` + USR2. Sem PHP, sem rota, sem banco.
