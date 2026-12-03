@@ -11748,7 +11748,7 @@ Para a subida: entram +2 arquivos alterados (`app/Http/Controllers/App/LojaOnlin
 - **Rollback:** extrair `arquivos/` do backup por cima de `/var/www` (leva os dois caches de antes); apagar os 19 de `novos.txt`;
   `view:cache` como `www-data` + `kill -USR2 32` + `queue:restart`. A linha da loja volta com `lojas_online-4.json` (modelo `vitrine`,
   `modelo_exclusivo`, `tema`, `blocos` e `config` nulos). Os arquivos em `storage/app/public/loja-online/3/` podem ficar.
-- **Git:** produção = branch `loja-stilovinte-02dez` (`4c15ef7`, no GitHub). **A `main` ainda está em `dd62b47`**: falta a ordem do
-  Dennis para levar a branch à `main`.
+- **Git:** branch `loja-stilovinte-02dez` levada à `main` por avanço rápido e enviada ao GitHub em 03/12/2026 (ordem do Dennis:
+  "Sim, main e GitHub") → `main` = GitHub = produção.
 - **Falta (da cliente / do Dennis):** conferir nome, horário e o pino de cada loja em Loja online → Lojas físicas (não há loja de
   Timon no cadastro); escolher a versão do topo; fotos e categorias dos produtos; marcar produtos; ligar PIX/cartão/entrega; publicar.
