@@ -11754,7 +11754,7 @@ Para a subida: entram +2 arquivos alterados (`app/Http/Controllers/App/LojaOnlin
   Timon no cadastro); escolher a versão do topo; fotos e categorias dos produtos; marcar produtos; ligar PIX/cartão/entrega; publicar.
 
 
-### Escolha da versão do topo também na aba Modelo + logo que encostava nos botões (03/12/2026, depois da subida) — na branch, AINDA NÃO em produção
+### Escolha da versão do topo também na aba Modelo + logo que encostava nos botões (03/12/2026, depois da subida) — EM PRODUÇÃO 03/12/2026 07:46 BRT
 **O que o Dennis viu em produção (03/12, print do editor):** "no site ficou esta versão, cadê a segunda versão?" Ele estava na aba
 **Modelo**, que só mostrava um cartão "Stilo Vinte"; a escolha existia, mas na aba "Logo, cores e letras" → Formas. No mesmo print o
 logo encostava no botão "Atendimento".
@@ -11771,3 +11771,10 @@ logo encostava no botão "Atendimento".
   botões). Testes da loja online: 53 ✅ / 0 ❌. Captura: `~/erp-validacao/loja-stilovinte-02dez/editor-aba-modelo-versoes.jpg`.
 - **Para subir:** só 2 telas (`resources/views/app/loja-online/editor.blade.php`, `resources/views/loja/partials/estilo3.blade.php`) →
   `view:cache` + USR2. Sem PHP, sem rota, sem banco.
+- **✅ EM PRODUÇÃO 03/12/2026 07:46 BRT** (ordem do Dennis: "Sim, subir"). As 2 telas do container conferidas por md5 = `main`
+  (`78a4584`); as de antes em `~/erp-backups/pre-loja-stilovinte-editor-20261203/arquivos/`; `deploy.sh` da mesma pasta:
+  `git archive e9145ea` das 2 telas → md5 → `chown www-data` → `view:cache` como `www-data` → `php -l` nas 322 telas compiladas (0 erro)
+  → `kill -USR2 32`. Conferido em produção, só leitura: **14 ✅ / 0 ❌** (editor da STILO com a escolha na aba Modelo; prévia com a
+  correção do cabeçalho; público 503; Miss Merlinda sem versões no editor; Cell Master no ar abrindo início, lista e carrinho, logo à
+  esquerda). `/login` 200, nenhum erro novo. **Rollback:** as 2 telas de `arquivos/` de volta + `view:cache` + USR2.
+  Produção = branch `loja-stilovinte-02dez` (`e9145ea`); a `main` e o GitHub estão em `78a4584` até o Dennis mandar.
