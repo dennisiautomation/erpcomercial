@@ -11777,7 +11777,7 @@ logo encostava no botão "Atendimento".
   → `kill -USR2 32`. Conferido em produção, só leitura: **14 ✅ / 0 ❌** (editor da STILO com a escolha na aba Modelo; prévia com a
   correção do cabeçalho; público 503; Miss Merlinda sem versões no editor; Cell Master no ar abrindo início, lista e carrinho, logo à
   esquerda). `/login` 200, nenhum erro novo. **Rollback:** as 2 telas de `arquivos/` de volta + `view:cache` + USR2.
-  Produção = branch `loja-stilovinte-02dez` (`e9145ea`); a `main` e o GitHub estão em `78a4584` até o Dennis mandar.
+  Levado à `main` e ao GitHub junto com o link de prévia (ver a seção seguinte).
 
 
 ### Link de prévia para quem não tem login (03/12/2026) — EM PRODUÇÃO 03/12/2026 07:53 BRT
@@ -11815,4 +11815,5 @@ entrada é o `LojaOnlineMiddleware`.**
   lista, carrinho) e `/login` 200, sem faixa de prévia; nenhum erro novo, nenhum 500.
 - **Não conferido:** abrir os links pelo endereço público de fora do servidor (daqui ele não responde: tempo esgotado, como antes).
 - **Rollback:** os 5 de `arquivos/` de volta, apagar `app/Services/LojaOnline/PreviaLoja.php`, `view:cache` + USR2 (os links param de abrir).
-- **Git:** produção = branch `loja-stilovinte-02dez` (`39d6b95`); `main` e GitHub em `78a4584` até o Dennis mandar.
+- **Git:** ajuste do editor/cabeçalho e link de prévia levados à `main` por avanço rápido e enviados ao GitHub em 03/12/2026
+  (ordem do Dennis: "Sim, main e GitHub") → `main` = GitHub = produção.
