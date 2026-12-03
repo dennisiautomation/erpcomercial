@@ -11561,7 +11561,7 @@ comissão), motivo "Pedido #N cancelado antes de 02/12, quando cancelar o pedido
 
 ---
 
-## Loja online: lojas físicas no mapa, retirada por unidade e modelo exclusivo STILO VINTE (02/12/2026) — branch `loja-stilovinte-02dez`, NÃO está em produção
+## Loja online: lojas físicas no mapa, retirada por unidade e modelo exclusivo STILO VINTE (02/12/2026) — branch `loja-stilovinte-02dez`, EM PRODUÇÃO 03/12/2026 07:29 BRT (loja da empresa 3 fora do ar até ela publicar)
 
 **Pedido do Dennis (02/12):** a STILO VINTE (empresa 3, J S COMERCIO E VAREJO) teve a loja online liberada; quer layout só dela,
 integrado ao ERP, com o mapa das unidades e a opção de **retirar em uma das unidades**. Referência que a cliente passou:
@@ -11685,7 +11685,7 @@ unidade DO PEDIDO na retirada; aparece a aba Lojas físicas no painel. Fechament
 5. Apagar o ambiente `sv-*` (`ambiente.sh apagar`) e os bancos de teste (`docker rm -f erp-teste-stilo-mysql erp-teste-stilo-vector`).
 
 
-### Topo da página em DUAS versões, a loja escolhe (03/12/2026) — na branch, NÃO em produção
+### Topo da página em DUAS versões, a loja escolhe (03/12/2026) — EM PRODUÇÃO 03/12/2026 07:29 BRT
 **Pedido do Dennis (03/12, olhando a capa):** "analise e crie uma segunda versão de topo, assim não sei, mas mantenha este, o
 cliente pode escolher."
 
@@ -11721,3 +11721,34 @@ Capturas: `~/erp-validacao/loja-stilovinte-02dez/topo-duas-versoes-{computador,c
 **Não validado:** capa da versão 2 com foto de verdade (a loja não tem foto; o caminho está no CSS), aparelho real.
 Para a subida: entram +2 arquivos alterados (`app/Http/Controllers/App/LojaOnlineController.php` e
 `resources/views/app/loja-online/editor.blade.php`, além dos 16 que já estavam na lista: 18 no total) e +1 novo (`logo-vinho.png`: 19 no total).
+
+
+### ✅ EM PRODUÇÃO 03/12/2026 07:29 BRT — modelo aplicado na STILO VINTE 07:30 BRT (ordem do Dennis: "pode ativar a loja virtual para a stilo vinte e colocar lá estes templates")
+- **Antes:** os 18 arquivos alterados do container conferidos por md5 = `main` (`dd62b47`); os 19 novos não existiam. Backup em
+  `~/erp-backups/pre-loja-stilovinte-20261203/`: `arquivos/` (os 18 de antes + `bootstrap/cache/config.php` e `routes-v7.php`),
+  `lista.txt`, `novos.txt`, `md5-antes.txt`, `lojas_online-4.json` (a linha da loja antes) e a foto
+  `erp-com-app:pre-loja-stilovinte-20261203` (`docker commit --pause=false`).
+- **Subida** (`deploy.sh` na pasta do backup, commit `4c15ef7`): `git archive | tar -x` dos 37 arquivos → md5 conferido um a um →
+  `chown www-data` → `php -l` → `config:cache` + `route:cache` + `view:cache` como `www-data` → `php -l` nas 322 telas compiladas e
+  nos dois caches (0 erro) → `kill -USR2 32` → `queue:restart`. Sem migration.
+- **Modelo aplicado na empresa 3** (`aplicar-modelo.php`, mesmo caminho do admin: `modelo_exclusivo` + `StiloVinte::instalar`): modelo
+  `stilovinte`, logo dourado, 10 blocos, topo na versão 1 (`rosa`), WhatsApp (86) 99952-6137, Instagram `lojastilovinte`, 14 arquivos
+  em `loja-online/3/stilovinte-*`. **Lojas físicas gravadas:** 7 no site (o Outlet ficou escondido), retirada nas 6 que vendem
+  (9, 10, 13, 14, 15, 16), nome pelo endereço (Centro · Rui Barbosa; Parque Piauí; Centro · Rui Barbosa, sala 09; Dirceu; Riverside
+  Shopping; Centro · Coelho Rodrigues; Centro · Barroso), **horário em branco** e ponto do mapa aproximado (achado pelo endereço; o da
+  sala 09 é o da matriz deslocado). **A loja segue fora do ar** (`publicada = 0`): quem publica é a lojista, e precisa ter produto marcado.
+- **Conferido em produção, só leitura** (`conferir.sh` + `conferir.php`: GET dentro do processo, sem criar sessão de ninguém):
+  **34 ✅ / 0 ❌** — STILO: público 503; prévia da dona com o modelo, o logo, a capa, as 7 lojas, o mapa e os produtos de exemplo; tela
+  Lojas físicas com os nomes; editor com as 2 versões do topo. MISS MERLINDA: público 503, prévia no modelo dela, sem a opção de
+  topo e sem o modelo Stilo Vinte no editor. **CELL MASTER, que está NO AR** (`lojas_online.publicada = 1` — o docs dizia fora do ar):
+  início, lista, produto, carrinho e Informações abrem para o público, sem a lista de lojas (retirada só na origem, como antes).
+  `/login` 200; nenhum `production.ERROR` novo e nenhum 500 nos acessos depois da subida.
+- O endereço público (`https://erp.ia365.com.br`) não responde de dentro do próprio servidor (tempo esgotado): a conferência é por
+  `127.0.0.1:8091`. Não é defeito da subida.
+- **Rollback:** extrair `arquivos/` do backup por cima de `/var/www` (leva os dois caches de antes); apagar os 19 de `novos.txt`;
+  `view:cache` como `www-data` + `kill -USR2 32` + `queue:restart`. A linha da loja volta com `lojas_online-4.json` (modelo `vitrine`,
+  `modelo_exclusivo`, `tema`, `blocos` e `config` nulos). Os arquivos em `storage/app/public/loja-online/3/` podem ficar.
+- **Git:** produção = branch `loja-stilovinte-02dez` (`4c15ef7`, no GitHub). **A `main` ainda está em `dd62b47`**: falta a ordem do
+  Dennis para levar a branch à `main`.
+- **Falta (da cliente / do Dennis):** conferir nome, horário e o pino de cada loja em Loja online → Lojas físicas (não há loja de
+  Timon no cadastro); escolher a versão do topo; fotos e categorias dos produtos; marcar produtos; ligar PIX/cartão/entrega; publicar.
