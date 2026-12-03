@@ -11778,3 +11778,28 @@ logo encostava no botão "Atendimento".
   correção do cabeçalho; público 503; Miss Merlinda sem versões no editor; Cell Master no ar abrindo início, lista e carrinho, logo à
   esquerda). `/login` 200, nenhum erro novo. **Rollback:** as 2 telas de `arquivos/` de volta + `view:cache` + USR2.
   Produção = branch `loja-stilovinte-02dez` (`e9145ea`); a `main` e o GitHub estão em `78a4584` até o Dennis mandar.
+
+
+### Link de prévia para quem não tem login (03/12/2026) — na branch, AINDA NÃO em produção
+**Pedido do Dennis (03/12):** "preciso de dois links de prévias para enviar para o cliente" (um de cada versão do topo). Hoje a loja
+fora do ar só abre para quem está logado no ERP da empresa; o público recebe 503.
+
+**Onde cada coisa vive: nada no banco. O link é assinado com a chave do sistema e leva dentro dele a loja, a validade (30 dias) e,
+se for o caso, a opção de forma do modelo exclusivo a mostrar (`topo`). Tudo em `App\Services\LojaOnline\PreviaLoja`; quem decide a
+entrada é o `LojaOnlineMiddleware`.**
+
+- `PreviaLoja::link($loja, ['topo' => 'vinho'])` → `https://…/loja/{slug}?previa={validade}.{opções}.{assinatura}`;
+  `ler()` valida o link e guarda a prévia na SESSÃO do visitante (para passear pelas páginas); `linksDoModelo()` = um link por versão.
+- Com a loja **fora do ar**, o link abre a prévia para quem não tem login (`$ctx->previa`, `$ctx->convidado`), na versão do link
+  (`$ctx->conviteRotulo` → faixa "Prévia da loja X: ela ainda não está no ar. Você está vendo: Versão 2…"), com `noindex`.
+- **Só para olhar:** o convidado usa carrinho e cálculo de frete (ficam na sessão dele); qualquer outro envio que grava (fechar pedido,
+  novidades por e-mail, avaliação, conta) volta com "Esta é uma prévia…" (403 em JSON). Não conta visita nem sessão nas métricas.
+- Link mexido, de outra loja ou vencido = 503. Com a loja **no ar** o link não muda nada (vale o publicado).
+- Editor → aba Modelo: embaixo de cada versão, "Copiar link desta versão para enviar" (`linksPrevia`).
+- **Validação:** `LojaRetiradaUnidadeTest` **12 ✅ / 0 ❌** (teste novo do link) e loja online 54 ✅; navegador sem login no ambiente
+  `sv-*`, `scripts/validar-loja-previa-link-03dez.browser.mjs` **19 ✅ / 0 ❌** (as duas versões, computador e celular: sem o link 503,
+  com o link abre na versão certa, a faixa explica, passear mantém a versão, cadastro recusado, sem rolagem lateral).
+- **Para subir:** 5 alterados (`LojaOnlineMiddleware.php`, `LojaContexto.php`, `App/LojaOnlineController.php`, `loja/layout.blade.php`,
+  `app/loja-online/editor.blade.php`) + 1 novo (`PreviaLoja.php`) → `view:cache` + USR2. Sem rota, sem config, sem banco. Os de antes já
+  estão em `~/erp-backups/pre-loja-previa-link-20261203/arquivos/`. **Em 03/12 a subida ficou aguardando a ordem do Dennis** (ele pediu
+  os links, não a subida; a trava do ambiente barrou a troca sem ordem expressa).
