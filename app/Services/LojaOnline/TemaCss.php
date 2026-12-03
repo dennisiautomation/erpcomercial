@@ -142,6 +142,10 @@ class TemaCss
         foreach (['cartao', 'botao', 'cabecalho', 'titulos', 'preco', 'foto', 'movimento', 'faixa'] as $k) {
             $out[] = 'data-' . $k . '="' . e($tema[$k] ?? '') . '"';
         }
+        // 03/12/2026: versão do topo, opção que só modelo exclusivo tem (ModelosLoja::opcoesTema)
+        if (preg_match('/^[a-z0-9-]{1,20}$/', (string) ($tema['topo'] ?? ''))) {
+            $out[] = 'data-topo="' . $tema['topo'] . '"';
+        }
 
         return implode(' ', $out);
     }

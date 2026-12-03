@@ -634,7 +634,25 @@ class ModelosLoja
     }
 
     /** Tema vindo do editor: só chaves conhecidas, cor em hexadecimal, opção dentro da lista. */
-    public static function limparTema(array $tema): array
+    /**
+     * Opções de forma do tema para um modelo: as de toda loja + as que o modelo EXCLUSIVO
+     * traz só para ele (03/12/2026 — ex.: `topo` do Stilo Vinte, duas versões do topo da página).
+     * As do modelo vêm primeiro (é a escolha mais visível do editor).
+     *
+     * @return array<string, array<string, string>>
+     */
+    public static function opcoesTema(?string $modelo = null): array
+    {
+        return (self::ehExclusivo($modelo) ? (array) (self::exclusivos()[$modelo]['opcoes_tema'] ?? []) : []) + self::OPCOES_TEMA;
+    }
+
+    /** Rótulo, no editor, das opções de forma que só o modelo exclusivo tem. */
+    public static function rotulosTema(?string $modelo = null): array
+    {
+        return self::ehExclusivo($modelo) ? (array) (self::exclusivos()[$modelo]['rotulos_tema'] ?? []) : [];
+    }
+
+    public static function limparTema(array $tema, ?string $modelo = null): array
     {
         $out = [];
         foreach (self::CORES as $cor => $rotulo) {
@@ -647,7 +665,7 @@ class ModelosLoja
                 $out[$f] = $tema[$f];
             }
         }
-        foreach (self::OPCOES_TEMA as $chave => $validos) {
+        foreach (self::opcoesTema($modelo) as $chave => $validos) {
             if (isset($tema[$chave]) && array_key_exists((string) $tema[$chave], $validos)) {
                 $out[$chave] = (string) $tema[$chave];
             }

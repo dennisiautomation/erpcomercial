@@ -11683,3 +11683,41 @@ unidade DO PEDIDO na retirada; aparece a aba Lojas físicas no painel. Fechament
 3. Fotos: nenhum produto tem foto; a capa também espera as fotos da marca. Logo em vetor deixaria o monograma perfeito.
 4. Categorias (nenhuma), marcar produtos, ligar PIX/cartão/entrega em Gestão → Pagamento e entrega, e publicar.
 5. Apagar o ambiente `sv-*` (`ambiente.sh apagar`) e os bancos de teste (`docker rm -f erp-teste-stilo-mysql erp-teste-stilo-vector`).
+
+
+### Topo da página em DUAS versões, a loja escolhe (03/12/2026) — na branch, NÃO em produção
+**Pedido do Dennis (03/12, olhando a capa):** "analise e crie uma segunda versão de topo, assim não sei, mas mantenha este, o
+cliente pode escolher."
+
+**Onde cada coisa vive: a escolha é UMA opção do tema da loja, `lojas_online.tema['topo']` (`rosa` = versão 1, padrão; `vinho` =
+versão 2), que só o modelo `stilovinte` tem e que a lojista troca em Editor visual → Formas → "Topo da página". Muda só cabeçalho,
+faixa e capa; a página montada (blocos) não é tocada. Trocar de versão NÃO é trocar de modelo.**
+
+| Versão | Cabeçalho | Capa |
+|---|---|---|
+| 1 `rosa` (a de 02/12, sem mudança) | campo rosa, logo dourado | rosa com título à esquerda e painel vinho cortado no traço, SV dourado |
+| 2 `vinho` | linha rosa de utilidades, cabeçalho claro com o **logo em vinho**, barra de categorias vinho com letras douradas | vinho de ponta a ponta, SV em marca-d'água, título claro e botão dourado **no centro**; com foto da loja, a foto cobre a capa sob um véu vinho |
+
+- **Opção de forma só do modelo exclusivo (peça nova, serve a qualquer exclusivo):** a definição do modelo pode trazer `opcoes_tema`
+  e `rotulos_tema`; `ModelosLoja::opcoesTema($modelo)` (as do modelo primeiro) e `rotulosTema($modelo)`;
+  `limparTema($tema, $modelo)` só aceita a opção com o modelo dono; `TemaCss::atributos` põe `data-topo` no `<body>`; o editor
+  recebe `opcoesTema` e `rotulosTemaModelo` da loja. Loja de outro modelo não vê a opção nem a aceita.
+- Visual da versão 2 no fim de `loja/modelos/stilovinte.blade.php`, preso a `[data-modelo=stilovinte][data-topo=vinho]`.
+- Arquivo novo `resources/loja-modelos/stilovinte/logo-vinho.png` (o recorte do logo dourado pintado de `#3a0f1c`).
+  `StiloVinte::arquivo()` copia para a pasta da loja o arquivo do modelo que ainda não está lá (loja instalada antes ganha o logo sem
+  reinstalar). A troca do logo é por CSS (`content:url`) e **só enquanto o logo do tema é o dourado do modelo**
+  (`StiloVinte::logoDoModelo`): logo enviado pela loja fica como está nas duas versões.
+- **Armadilha 142:** `$model->update([...])` só grava o que mudou em relação ao que o OBJETO tinha na memória. Num teste, objeto
+  carregado antes de outra instância gravar não regrava o valor "antigo": usar `->fresh()->update()`.
+- **Armadilha 143:** texto com acento dentro de `@json` sai escapado (`página`): `assertSee('Topo da página')` não acha;
+  conferir pela chave (`"topo":{"rosa":`).
+
+**Validação (03/12):** `scripts/validar-loja-stilovinte-02dez.sh` **11 ✅ / 0 ❌** (teste novo: a opção é só do modelo dono; rascunho
+→ prévia → publicar muda o topo e mantém os blocos; logo próprio não é trocado; outro modelo não vê). Suíte inteira: 593 testes, só
+as 2 falhas antigas. Navegador, ambiente `sv-*`: `scripts/validar-loja-stilovinte-topo-03dez.browser.mjs` **16 ✅ / 0 ❌** — versão 1
+igual, campo no editor com as 2 versões, escolher a 2 muda a prévia (cabeçalho claro, barra vinho, logo vinho, capa centrada), a
+página montada não muda, sem publicar o público segue na 1, 390 px sem rolagem lateral nas duas, descartar volta.
+Capturas: `~/erp-validacao/loja-stilovinte-02dez/topo-duas-versoes-{computador,celular}.jpg`, `v1/` e `v2/`.
+**Não validado:** capa da versão 2 com foto de verdade (a loja não tem foto; o caminho está no CSS), aparelho real.
+Para a subida: entram +2 arquivos alterados (`app/Http/Controllers/App/LojaOnlineController.php` e
+`resources/views/app/loja-online/editor.blade.php`, além dos 16 que já estavam na lista: 18 no total) e +1 novo (`logo-vinho.png`: 19 no total).

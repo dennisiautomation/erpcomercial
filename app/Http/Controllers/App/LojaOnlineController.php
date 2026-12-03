@@ -279,7 +279,9 @@ class LojaOnlineController extends Controller
             'dicas' => array_intersect_key(ModelosLoja::DICAS, ModelosLoja::tiposDeBloco($loja->modelo_exclusivo)),
             'exemplos' => ModelosLoja::textosDeExemplo(),
             'fontes' => collect(ModelosLoja::fontesDaLoja($loja))->map(fn ($f) => $f[0]),
-            'opcoesTema' => ModelosLoja::OPCOES_TEMA,
+            // 03/12/2026: o modelo exclusivo pode trazer opções só dele (ex.: versão do topo)
+            'opcoesTema' => ModelosLoja::opcoesTema($loja->modelo_exclusivo),
+            'rotulosTemaModelo' => (object) ModelosLoja::rotulosTema($loja->modelo_exclusivo),
             'cores' => ModelosLoja::CORES,
             'icones' => ModelosLoja::ICONES,
             'categorias' => $this->categoriasDoEditor($loja),
@@ -314,7 +316,7 @@ class LojaOnlineController extends Controller
 
         $loja->update(['rascunho' => [
             'modelo' => $dados['modelo'],
-            'tema' => ModelosLoja::limparTema($dados['tema']),
+            'tema' => ModelosLoja::limparTema($dados['tema'], $dados['modelo']),
             'blocos' => ModelosLoja::limparBlocos($dados['blocos'], $categorias, $loja->modelo_exclusivo),
         ]]);
 

@@ -32,7 +32,7 @@ class StiloVinte
     public const CHAVE = 'stilovinte';
 
     private const ARQUIVOS = [
-        'logo.png', 'logo-dourada.png', 'marca.png', 'favicon.png', 'compartilhar.jpg',
+        'logo.png', 'logo-dourada.png', 'logo-vinho.png', 'marca.png', 'favicon.png', 'compartilhar.jpg',
         'ex-1.jpg', 'ex-2.jpg', 'ex-3.jpg', 'ex-4.jpg', 'ex-5.jpg', 'ex-6.jpg', 'ex-7.jpg', 'ex-8.jpg',
     ];
 
@@ -57,6 +57,12 @@ class StiloVinte
             'classe' => self::class,
             'fontes' => ['bodonistilo', 'montserrat'],
             'tema' => self::tema(),
+            // 03/12/2026: duas versões do TOPO da página (cabeçalho + capa); a loja escolhe no editor, sem perder a página montada.
+            'opcoes_tema' => ['topo' => [
+                'rosa' => 'Versão 1: topo rosa e capa com o SV dourado',
+                'vinho' => 'Versão 2: topo claro e capa vinho, texto no centro',
+            ]],
+            'rotulos_tema' => ['topo' => 'Topo da página'],
             'blocos' => self::montarBlocos(),
             'tipos' => [
                 'lojas_mapa' => [
@@ -72,7 +78,7 @@ class StiloVinte
     public static function tema(): array
     {
         return [
-            'movimento' => 'completo', 'faixa' => 'correndo', 'logo' => '',
+            'movimento' => 'completo', 'faixa' => 'correndo', 'logo' => '', 'topo' => 'rosa',
             'cor_primaria' => '#5a1428', 'cor_fundo' => '#fffafb', 'cor_superficie' => '#fbe9ef', 'cor_texto' => '#3a0f1c',
             'cor_cabecalho' => '#eb9bb8', 'cor_cabecalho_texto' => '#3a0f1c',
             'cor_rodape' => '#4a1021', 'cor_rodape_texto' => '#f4dfae', 'cor_destaque' => '#b3123f',
@@ -153,7 +159,20 @@ class StiloVinte
     /** Endereço público de um arquivo do modelo na pasta da loja (o visual usa o monograma). */
     public static function arquivo(LojaOnline $loja, string $arquivo): ?string
     {
-        return LojaContexto::arquivo(self::caminho($loja, $arquivo));
+        // arquivo do modelo que entrou depois da instalação (ex.: logo-vinho.png) chega aqui sozinho
+        $destino = self::caminho($loja, $arquivo);
+        $origem = resource_path('loja-modelos/stilovinte/' . $arquivo);
+        if (in_array($arquivo, self::ARQUIVOS, true) && is_file($origem) && ! Storage::disk('public')->exists($destino)) {
+            Storage::disk('public')->put($destino, file_get_contents($origem));
+        }
+
+        return LojaContexto::arquivo($destino);
+    }
+
+    /** O logo que está no tema ainda é o dourado do modelo? (a versão 2 do topo troca pelo vinho; logo enviado pela loja fica como está) */
+    public static function logoDoModelo(?string $logo): bool
+    {
+        return $logo !== null && str_ends_with($logo, '/stilovinte-logo-dourada.png');
     }
 
     /* ---------------------------------------------------------------- */

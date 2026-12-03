@@ -146,7 +146,7 @@
 (function () {
     var DADOS = {
         rascunho: @json($rascunho), modelos: @json($modelos), tipos: @json($tipos), dicas: @json($dicas), exemplos: @json($exemplos), fontes: @json($fontes),
-        opcoesTema: @json($opcoesTema), cores: @json($cores), icones: @json($icones), categorias: @json($categorias),
+        opcoesTema: @json($opcoesTema), rotulosTemaModelo: @json($rotulosTemaModelo), cores: @json($cores), icones: @json($icones), categorias: @json($categorias),
         rotas: {
             rascunho: @json(route('app.loja-online.editor.rascunho')), modelo: @json(route('app.loja-online.editor.modelo')),
             publicar: @json(route('app.loja-online.editor.publicar')), descartar: @json(route('app.loja-online.editor.descartar')),
@@ -329,7 +329,7 @@
             var sel = el('select', {class: 'form-select form-select-sm', id: 'ed_' + chave});
             Object.keys(DADOS.opcoesTema[chave]).forEach(function (k) { sel.appendChild(el('option', {value: k, text: DADOS.opcoesTema[chave][k], selected: String(estado.tema[chave]) === k})); });
             sel.addEventListener('change', function () { estado.tema[chave] = sel.value; mudou(); });
-            formas.appendChild(el('label', {class: 'form-label small mb-1 mt-2', for: 'ed_' + chave, text: DADOS.rotulosTema[chave] || chave}));
+            formas.appendChild(el('label', {class: 'form-label small mb-1 mt-2', for: 'ed_' + chave, text: DADOS.rotulosTema[chave] || DADOS.rotulosTemaModelo[chave] || chave}));
             formas.appendChild(sel);
         });
     }

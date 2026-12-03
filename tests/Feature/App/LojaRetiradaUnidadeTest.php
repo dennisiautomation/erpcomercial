@@ -298,4 +298,50 @@ class LojaRetiradaUnidadeTest extends TestCase
         // outra empresa não enxerga o modelo no editor
         $this->assertArrayNotHasKey('stilovinte', ModelosLoja::paraLoja(new LojaOnline(['modelo' => 'vitrine'])));
     }
+
+    public function test_topo_da_pagina_tem_duas_versoes_e_a_escolha_e_so_do_modelo_stilo_vinte(): void
+    {
+        Storage::fake('public');
+        // a opção existe só para o modelo dono; os outros modelos não a aceitam nem a oferecem
+        $this->assertArrayHasKey('topo', ModelosLoja::opcoesTema('stilovinte'));
+        $this->assertSame('topo', array_key_first(ModelosLoja::opcoesTema('stilovinte')));
+        $this->assertArrayNotHasKey('topo', ModelosLoja::opcoesTema('vitrine'));
+        $this->assertArrayNotHasKey('topo', ModelosLoja::opcoesTema('merlinda'));
+        $this->assertSame(ModelosLoja::OPCOES_TEMA, ModelosLoja::opcoesTema());
+        $this->assertSame(['topo' => 'vinho'], ModelosLoja::limparTema(['topo' => 'vinho'], 'stilovinte'));
+        $this->assertSame([], ModelosLoja::limparTema(['topo' => 'vinho'], 'vitrine'));
+        $this->assertSame([], ModelosLoja::limparTema(['topo' => 'inventada'], 'stilovinte'));
+        $this->assertSame('rosa', ModelosLoja::tema('stilovinte')['topo']);
+
+        $this->loja->update(['modelo_exclusivo' => 'stilovinte']);
+        StiloVinte::instalar($this->loja->fresh());
+
+        // versão 1 (padrão): topo rosa
+        $this->get('/loja/moda')->assertOk()->assertSee('data-topo="rosa"', false)->assertSee('stilovinte-logo-dourada.png', false);
+
+        // a loja escolhe a versão 2 no editor: rascunho → prévia → publicar; a página montada continua a mesma
+        $dono = $this->actingAsUser($this->dono, $this->unidade);
+        $dono->get('/app/loja-online/editor')->assertOk()->assertSee('"topo":{"rosa":', false)->assertSee('rotulosTemaModelo: {"topo":', false);
+        $r = $this->loja->fresh()->rascunhoEfetivo();
+        $blocosAntes = $r['blocos'];
+        $dono->postJson('/app/loja-online/editor/rascunho', ['modelo' => 'stilovinte', 'tema' => ['topo' => 'vinho'] + $r['tema'], 'blocos' => $r['blocos']])
+            ->assertOk()->assertJsonPath('rascunho.tema.topo', 'vinho');
+        $dono->get('/loja/moda?rascunho=1')->assertOk()->assertSee('data-topo="vinho"', false)->assertSee('stilovinte-logo-vinho.png', false);
+        $this->get('/loja/moda')->assertSee('data-topo="rosa"', false); // o público só muda ao publicar
+        $dono->postJson('/app/loja-online/editor/publicar')->assertOk();
+        $loja = $this->loja->fresh();
+        $this->assertSame('vinho', $loja->temaEfetivo()['topo']);
+        $this->assertSame($blocosAntes, $loja->blocos);
+        Storage::disk('public')->assertExists('loja-online/' . $this->empresa->id . '/stilovinte-logo-vinho.png');
+        $this->get('/loja/moda')->assertOk()->assertSee('data-topo="vinho"', false);
+
+        // logo enviado pela loja não é trocado pela versão 2
+        $loja->update(['tema' => ['topo' => 'vinho', 'logo' => 'loja-online/' . $this->empresa->id . '/meu-logo.png']]);
+        $this->get('/loja/moda')->assertOk()->assertDontSee('.lj-marca img{content:url(', false);
+
+        // loja de outro modelo: sem o atributo e sem a opção no editor
+        $this->loja->fresh()->update(['modelo_exclusivo' => null, 'modelo' => 'vitrine', 'tema' => ['topo' => 'vinho']]);
+        $this->get('/loja/moda')->assertOk()->assertDontSee('data-modelo="stilovinte"', false);
+        $this->actingAsUser($this->dono, $this->unidade)->get('/app/loja-online/editor')->assertOk()->assertDontSee('"topo":{"rosa":', false);
+    }
 }

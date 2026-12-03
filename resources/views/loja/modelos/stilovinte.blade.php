@@ -7,6 +7,9 @@
 @php
     $svMarca = \App\Services\LojaOnline\Exclusivos\StiloVinte::arquivo($loja, 'marca.png');
     $svLogoDourada = \App\Services\LojaOnline\Exclusivos\StiloVinte::arquivo($loja, 'logo-dourada.png');
+    // Versão 2 do topo (tema.topo = vinho): cabeçalho claro pede o logo em vinho — só quando o logo ainda é o do modelo.
+    $svLogoVinho = \App\Services\LojaOnline\Exclusivos\StiloVinte::arquivo($loja, 'logo-vinho.png');
+    $svTrocaLogo = \App\Services\LojaOnline\Exclusivos\StiloVinte::logoDoModelo($tema['logo'] ?? null);
 @endphp
 <!--
   STILO VINTE — contrato de direção (02/12/2026)
@@ -158,5 +161,74 @@
   html:not([data-movimento=nenhum]) [data-modelo=stilovinte] .lj-slide:first-child:not(.lj-slide--foto)::before,
   html:not([data-movimento=nenhum]) [data-modelo=stilovinte] .lj-slide:first-child .lj-slide__img{animation-name:sv-painel-cel}
   @keyframes sv-painel-cel{from{clip-path:polygon(0 100%,100% 100%,100% 100%,0 100%)}to{clip-path:polygon(0 26%,100% 0,100% 100%,0 100%)}}
+}
+
+/* ═══════════ TOPO — VERSÃO 2 (tema.topo = vinho, 03/12/2026) ═══════════
+   A loja escolhe em Editor visual → Formas → "Topo da página". Muda SÓ cabeçalho, faixa e capa; o resto da página é o mesmo.
+   THESIS: a vitrine clássica que a cliente trouxe de referência (cabeçalho claro, barra de categorias escura, capa de ponta a
+           ponta com o texto no centro), dita no vinho e no dourado da Stilo Vinte em vez de preto e bege.
+   FIRST VIEWPORT: linha rosa de utilidades; cabeçalho claro com o logo em vinho no centro; barra de categorias vinho com letras
+           douradas; capa vinho de ponta a ponta, monograma SV em marca-d'água, título em Bodoni claro no centro, botão dourado.
+   FORM: capa centrada; com foto da loja, a foto cobre a capa inteira sob um véu vinho. Movimento único = o texto sobe em sequência. */
+[data-modelo=stilovinte][data-topo=vinho] .lj-util{background:var(--sv-rosa);color:var(--sv-tinta)}
+[data-modelo=stilovinte][data-topo=vinho] .lj-util a:hover{color:var(--sv-vinho)}
+[data-modelo=stilovinte][data-topo=vinho] .lj-topo{--topo:#fffafb;--sobre-topo:var(--sv-tinta);background:var(--topo);color:var(--sobre-topo);border-bottom:0}
+@if($svTrocaLogo)
+[data-modelo=stilovinte][data-topo=vinho] .lj-topo .lj-marca img{content:url("{{ $svLogoVinho }}")}
+@endif
+[data-modelo=stilovinte][data-topo=vinho] .lj-topo .lj-marca img{max-height:84px}
+[data-modelo=stilovinte][data-topo=vinho] .lj-topo__nav{--topo:var(--sv-vinho);--sobre-topo:var(--sv-ouro-claro);background:var(--sv-vinho);color:var(--sv-ouro-claro);border-top:0}
+[data-modelo=stilovinte][data-topo=vinho] .lj-nav > a:hover,[data-modelo=stilovinte][data-topo=vinho] .lj-nav > a[aria-current]{color:#fff}
+[data-modelo=stilovinte][data-topo=vinho] .lj-faixa{background:var(--sv-vinho-fundo);color:var(--sv-ouro-claro);box-shadow:inset 0 1px 0 color-mix(in oklab,var(--sv-ouro) 30%,transparent)}
+@media (max-width:899px){[data-modelo=stilovinte][data-topo=vinho] .lj-topo .lj-marca img{max-height:48px}}
+
+/* capa: vinho de ponta a ponta, tudo no centro */
+[data-modelo=stilovinte][data-topo=vinho] .lj-carrossel{--alt:600px}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide,[data-modelo=stilovinte][data-topo=vinho] .lj-slide[data-tom=cor][data-n]{background:var(--sv-vinho-fundo);color:var(--sv-ouro-claro)}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide:not(.lj-slide--foto)::before{inset:0;width:auto;clip-path:none;
+  background:
+    linear-gradient(110deg,transparent calc(8% - 1px),var(--sv-ouro) calc(8% - 1px),var(--sv-ouro) 8%,transparent 8%),
+    linear-gradient(110deg,transparent calc(92% - 1px),var(--sv-ouro) calc(92% - 1px),var(--sv-ouro) 92%,transparent 92%),
+    radial-gradient(ellipse 70% 90% at 50% 45%,#6d1a33 0%,var(--sv-vinho) 45%,var(--sv-vinho-fundo) 100%)}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide:not(.lj-slide--foto)::after{inset:0;width:auto;background:url("{{ $svMarca }}") 50% 50%/auto 88% no-repeat;opacity:.08}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide[data-tom=cor][data-n="1"]{background:var(--sv-rosa);color:var(--sv-tinta)}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide[data-tom=cor][data-n="1"]:not(.lj-slide--foto)::before{background:
+    linear-gradient(110deg,transparent calc(8% - 1px),var(--sv-vinho) calc(8% - 1px),var(--sv-vinho) 8%,transparent 8%),
+    linear-gradient(110deg,transparent calc(92% - 1px),var(--sv-vinho) calc(92% - 1px),var(--sv-vinho) 92%,transparent 92%),var(--sv-rosa)}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide[data-tom=cor][data-n="1"]:not(.lj-slide--foto)::after{opacity:.3}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide[data-tom=cor][data-n="2"]:not(.lj-slide--foto)::before{background:
+    linear-gradient(110deg,transparent calc(8% - 1px),var(--sv-ouro) calc(8% - 1px),var(--sv-ouro) 8%,transparent 8%),
+    linear-gradient(110deg,transparent calc(92% - 1px),var(--sv-ouro) calc(92% - 1px),var(--sv-ouro) 92%,transparent 92%),
+    radial-gradient(ellipse 70% 90% at 50% 45%,#6d1a33 0%,var(--sv-vinho) 45%,var(--sv-vinho-fundo) 100%)}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide__dentro,[data-modelo=stilovinte][data-topo=vinho] .lj-slide:not(.lj-slide--foto) .lj-slide__dentro{display:block;text-align:center}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide__texto,[data-modelo=stilovinte][data-topo=vinho] .lj-slide--foto .lj-slide__texto{max-width:min(46rem,100%);margin-inline:auto}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide__texto::before{color:var(--sv-ouro);letter-spacing:.3em}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide[data-tom=cor][data-n="1"] .lj-slide__texto::before{color:var(--sv-vinho)}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide h1,[data-modelo=stilovinte][data-topo=vinho] .lj-slide h2{color:#fff7f0;font-size:clamp(2.8rem,6.6vw,5.6rem)}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide[data-tom=cor][data-n="1"] h1,[data-modelo=stilovinte][data-topo=vinho] .lj-slide[data-tom=cor][data-n="1"] h2{color:var(--sv-tinta)}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide p{margin-inline:auto;color:inherit}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide .lj-btn,[data-modelo=stilovinte][data-topo=vinho] .lj-slide[data-tom=cor][data-n="0"] .lj-btn,[data-modelo=stilovinte][data-topo=vinho] .lj-slide[data-tom=cor][data-n="2"] .lj-btn,[data-modelo=stilovinte][data-topo=vinho] .lj-slide--foto[data-tom] .lj-btn{background:var(--sv-ouro-claro);border-color:var(--sv-ouro-claro);color:var(--sv-tinta)}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide[data-tom=cor][data-n="1"] .lj-btn{background:var(--sv-vinho);border-color:var(--sv-vinho);color:#fff}
+/* com foto da loja: a foto cobre a capa, sob um véu vinho que mantém o texto legível */
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide__img{inset:0;width:100%;height:100%;clip-path:none}
+[data-modelo=stilovinte][data-topo=vinho] .lj-slide--foto::after{display:block;content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgb(74 16 33/.5),rgb(74 16 33/.72))}
+[data-modelo=stilovinte][data-topo=vinho] .lj-carrossel__pontos{color:var(--sv-ouro-claro);justify-content:center;left:0;right:0;bottom:22px}
+@media (max-width:859px){
+  [data-modelo=stilovinte][data-topo=vinho] .lj-slide{min-height:460px;justify-content:center}
+  [data-modelo=stilovinte][data-topo=vinho] .lj-slide:not(.lj-slide--foto)::before{position:absolute;inset:0;order:0;height:auto;clip-path:none}
+  [data-modelo=stilovinte][data-topo=vinho] .lj-slide:not(.lj-slide--foto)::after{inset:0;width:auto;height:auto;background-position:50% 50%;background-size:88% auto;z-index:0}
+  [data-modelo=stilovinte][data-topo=vinho] .lj-slide__img{position:absolute;inset:0;order:0;height:100%;clip-path:none}
+  [data-modelo=stilovinte][data-topo=vinho] .lj-slide__dentro{padding-block:3rem 3.6rem}
+  [data-modelo=stilovinte][data-topo=vinho] .lj-carrossel__pontos{left:0;bottom:16px}
+}
+@media (prefers-reduced-motion:no-preference){
+  html:not([data-movimento=nenhum]) [data-modelo=stilovinte][data-topo=vinho] .lj-slide:first-child:not(.lj-slide--foto)::before,
+  html:not([data-movimento=nenhum]) [data-modelo=stilovinte][data-topo=vinho] .lj-slide:first-child .lj-slide__img{animation:none}
+  html:not([data-movimento=nenhum]) [data-modelo=stilovinte][data-topo=vinho] .lj-slide:first-child:not(.lj-slide--foto)::after{animation:sv-agua 1.4s var(--sv-sai) both}
+  html:not([data-movimento=nenhum]) [data-modelo=stilovinte][data-topo=vinho] .lj-slide:first-child .lj-slide__texto > *{animation:sv-sobe .9s var(--sv-sai) both}
+  html:not([data-movimento=nenhum]) [data-modelo=stilovinte][data-topo=vinho] .lj-slide:first-child .lj-slide__texto > :nth-child(2){animation-delay:.12s}
+  html:not([data-movimento=nenhum]) [data-modelo=stilovinte][data-topo=vinho] .lj-slide:first-child .lj-slide__texto > :nth-child(3){animation-delay:.24s}
+  @keyframes sv-agua{from{opacity:0;scale:1.08}to{opacity:.08;scale:1}}
+  @keyframes sv-sobe{from{opacity:0;translate:0 22px;filter:blur(6px)}to{opacity:1;translate:0 0;filter:blur(0)}}
 }
 </style>
