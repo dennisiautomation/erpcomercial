@@ -344,4 +344,62 @@ class LojaRetiradaUnidadeTest extends TestCase
         $this->get('/loja/moda')->assertOk()->assertDontSee('data-modelo="stilovinte"', false);
         $this->actingAsUser($this->dono, $this->unidade)->get('/app/loja-online/editor')->assertOk()->assertDontSee('"topo":{"rosa":', false);
     }
+
+    public function test_link_de_previa_mostra_a_loja_fora_do_ar_a_quem_nao_tem_login_so_para_olhar(): void
+    {
+        Storage::fake('public');
+        $this->loja->update(['modelo_exclusivo' => 'stilovinte']);
+        StiloVinte::instalar($this->loja->fresh());
+        $this->loja->fresh()->update(['publicada' => false]);
+        $loja = $this->loja->fresh();
+        $caminho = fn (string $link) => substr($link, strlen(rtrim((string) config('app.url'), '/')));
+
+        // sem link, quem não tem login não vê a loja fora do ar
+        $this->get('/loja/moda')->assertStatus(503);
+
+        // link da versão 2: abre, mostra a versão 2 e diz que é prévia
+        $v2 = \App\Services\LojaOnline\PreviaLoja::link($loja, ['topo' => 'vinho']);
+        $this->assertStringContainsString('/loja/moda?previa=', $v2);
+        $this->get($caminho($v2))->assertOk()
+            ->assertSee('data-topo="vinho"', false)->assertSee('Prévia da loja Loja Moda')->assertSee('Versão 2: topo claro e capa vinho')
+            ->assertSee('noindex', false)->assertDontSee('logado no ERP');
+        // o passeio pelas páginas continua liberado e na mesma versão (fica na sessão)
+        $this->get('/loja/moda/produtos')->assertOk()->assertSee('data-topo="vinho"', false);
+        // link da versão 1 troca a versão que a pessoa está vendo
+        $this->get($caminho(\App\Services\LojaOnline\PreviaLoja::link($loja, ['topo' => 'rosa'])))->assertOk()->assertSee('data-topo="rosa"', false)->assertSee('Versão 1: topo rosa');
+
+        // só para olhar: não fecha pedido nem grava contato; carrinho funciona
+        $this->por($this->vestido->id)->assertOk();
+        $this->fechar(['retirada_unidade_id' => $this->unidade->id])->assertRedirect('/loja/moda')->assertSessionHas('loja_erro');
+        $this->assertNull($this->ultimoPedido());
+        $this->postJson('/loja/moda/contato', ['email' => 'a@b.com', 'aceite' => 1])->assertStatus(403);
+        $this->assertSame(0, \App\Models\LojaContato::count());
+        $this->assertSame(0, (int) \Illuminate\Support\Facades\DB::table('loja_sessoes')->count(), 'prévia não conta visita');
+
+        // link mexido, de outra loja ou vencido não abre (nem herda a prévia da sessão)
+        $this->flushSession();
+        $this->get($caminho(substr($v2, 0, -1) . (str_ends_with($v2, 'a') ? 'b' : 'a')))->assertStatus(503);
+        [$empresa2, $unidade2] = $this->createTenant('2');
+        $outra = LojaOnline::create(['empresa_id' => $empresa2->id, 'ativo' => true, 'publicada' => false, 'slug' => 'outra', 'nome' => 'Outra', 'unidade_id' => $unidade2->id, 'modelo' => 'vitrine']);
+        $deOutra = \App\Services\LojaOnline\PreviaLoja::link($outra);
+        $this->get('/loja/moda?' . parse_url($deOutra, PHP_URL_QUERY))->assertStatus(503);
+        $this->get($caminho($v2))->assertOk();
+        $this->travel(31)->days();
+        $this->get($caminho($v2))->assertStatus(503);
+        $this->get('/loja/moda')->assertStatus(503);
+        $this->travelBack();
+
+        // opção que o modelo não tem é descartada do link
+        $this->assertSame(\App\Services\LojaOnline\PreviaLoja::link($loja, []), \App\Services\LojaOnline\PreviaLoja::link($loja, ['topo' => 'inventada', 'raio' => '20']));
+
+        // loja no ar: o link não muda nada — vale o que está publicado
+        $loja->update(['publicada' => true]);
+        $this->flushSession();
+        $this->get($caminho($v2))->assertOk()->assertSee('data-topo="rosa"', false)->assertDontSee('Prévia da loja');
+        $this->assertSame([], \App\Services\LojaOnline\PreviaLoja::linksDoModelo($loja->fresh()));
+
+        // o editor entrega um link por versão (loja fora do ar)
+        $loja->update(['publicada' => false]);
+        $this->actingAsUser($this->dono, $this->unidade)->get('/app/loja-online/editor')->assertOk()->assertSee('linksPrevia: {"topo":{"rosa":"', false);
+    }
 }

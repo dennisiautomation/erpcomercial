@@ -26,8 +26,14 @@ class LojaContexto
     /** Prévia do editor: lê o rascunho em vez do publicado. */
     public bool $rascunho = false;
 
-    /** Loja fora do ar vista por alguém do ERP da empresa. */
+    /** Loja fora do ar vista por alguém do ERP da empresa (ou por um convidado com link de prévia). */
     public bool $previa = false;
+
+    /** 03/12/2026: veio por link de prévia, sem login no ERP — só olha (PreviaLoja). */
+    public bool $convidado = false;
+
+    /** O que o link de prévia está mostrando ("Versão 2: …"), quando ele escolhe uma opção do modelo. */
+    public ?string $conviteRotulo = null;
 
     public function url(string $caminho = ''): string
     {

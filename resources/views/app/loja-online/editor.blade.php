@@ -152,7 +152,7 @@
 (function () {
     var DADOS = {
         rascunho: @json($rascunho), modelos: @json($modelos), tipos: @json($tipos), dicas: @json($dicas), exemplos: @json($exemplos), fontes: @json($fontes),
-        opcoesTema: @json($opcoesTema), rotulosTemaModelo: @json($rotulosTemaModelo), cores: @json($cores), icones: @json($icones), categorias: @json($categorias),
+        opcoesTema: @json($opcoesTema), rotulosTemaModelo: @json($rotulosTemaModelo), linksPrevia: @json($linksPrevia), cores: @json($cores), icones: @json($icones), categorias: @json($categorias),
         rotas: {
             rascunho: @json(route('app.loja-online.editor.rascunho')), modelo: @json(route('app.loja-online.editor.modelo')),
             publicar: @json(route('app.loja-online.editor.publicar')), descartar: @json(route('app.loja-online.editor.descartar')),
@@ -280,6 +280,11 @@
                     grupo.appendChild(el('button', {type: 'button', class: 'ed-versao', role: 'radio', 'aria-checked': ligada ? 'true' : 'false', 'data-versao': chave + ':' + k,
                         onclick: function () { if (String(estado.tema[chave]) === k) return; estado.tema[chave] = k; desenharModelos(); desenharTema(); mudou(); }},
                         [el('i', {class: 'bi ' + (ligada ? 'bi-record-circle-fill' : 'bi-circle'), 'aria-hidden': 'true'}), el('span', {text: ops[k]})]));
+                    // link de prévia desta versão, para enviar a quem decide (abre sem login, só para olhar)
+                    var link = (DADOS.linksPrevia[chave] || {})[k];
+                    if (link) grupo.appendChild(el('button', {type: 'button', class: 'btn btn-link btn-sm p-0 mb-2 ed-copiar-previa', 'data-previa': chave + ':' + k,
+                        onclick: function () { navigator.clipboard.writeText(link).then(function () { ERP.toast('Link da prévia copiado. Quem abrir vê esta versão sem precisar de login; vale por 30 dias.', 'success'); }, function () { window.prompt('Copie o link da prévia:', link); }); }},
+                        [el('i', {class: 'bi bi-link-45deg me-1', 'aria-hidden': 'true'}), el('span', {text: 'Copiar link desta versão para enviar'})]));
                 });
                 lista.appendChild(grupo);
             });

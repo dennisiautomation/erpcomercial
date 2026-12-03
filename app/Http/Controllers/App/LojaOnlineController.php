@@ -282,6 +282,8 @@ class LojaOnlineController extends Controller
             // 03/12/2026: o modelo exclusivo pode trazer opções só dele (ex.: versão do topo)
             'opcoesTema' => ModelosLoja::opcoesTema($loja->modelo_exclusivo),
             'rotulosTemaModelo' => (object) ModelosLoja::rotulosTema($loja->modelo_exclusivo),
+            // 03/12/2026: links de prévia para enviar a quem decide, um por versão do modelo (loja fora do ar)
+            'linksPrevia' => (object) \App\Services\LojaOnline\PreviaLoja::linksDoModelo($loja),
             'cores' => ModelosLoja::CORES,
             'icones' => ModelosLoja::ICONES,
             'categorias' => $this->categoriasDoEditor($loja),

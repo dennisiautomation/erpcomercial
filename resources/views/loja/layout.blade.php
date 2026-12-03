@@ -45,7 +45,7 @@
 @if($ctx->rascunho)
     <div class="lj-previa">Prévia do editor — o público ainda não vê estas mudanças.</div>
 @elseif($ctx->previa)
-    <div class="lj-previa">Esta loja ainda não está no ar: só você, logado no ERP, consegue ver.</div>
+    <div class="lj-previa">@if($ctx->convidado)Prévia da loja {{ $loja->nome }}: ela ainda não está no ar.@else Esta loja ainda não está no ar: só você, logado no ERP, consegue ver.@endif @if($ctx->conviteRotulo) Você está vendo: <strong>{{ $ctx->conviteRotulo }}</strong>@endif</div>
 @endif
 @if(filled($loja->opcao('aviso_topo')))
     <div class="lj-faixa"><span class="lj-faixa__trilho"><span>{{ $loja->opcao('aviso_topo') }}</span><span aria-hidden="true">{{ $loja->opcao('aviso_topo') }}</span><span aria-hidden="true">{{ $loja->opcao('aviso_topo') }}</span><span aria-hidden="true">{{ $loja->opcao('aviso_topo') }}</span></span></div>
