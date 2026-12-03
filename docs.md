@@ -11780,7 +11780,7 @@ logo encostava no botão "Atendimento".
   Produção = branch `loja-stilovinte-02dez` (`e9145ea`); a `main` e o GitHub estão em `78a4584` até o Dennis mandar.
 
 
-### Link de prévia para quem não tem login (03/12/2026) — na branch, AINDA NÃO em produção
+### Link de prévia para quem não tem login (03/12/2026) — EM PRODUÇÃO 03/12/2026 07:53 BRT
 **Pedido do Dennis (03/12):** "preciso de dois links de prévias para enviar para o cliente" (um de cada versão do topo). Hoje a loja
 fora do ar só abre para quem está logado no ERP da empresa; o público recebe 503.
 
@@ -11803,3 +11803,16 @@ entrada é o `LojaOnlineMiddleware`.**
   `app/loja-online/editor.blade.php`) + 1 novo (`PreviaLoja.php`) → `view:cache` + USR2. Sem rota, sem config, sem banco. Os de antes já
   estão em `~/erp-backups/pre-loja-previa-link-20261203/arquivos/`. **Em 03/12 a subida ficou aguardando a ordem do Dennis** (ele pediu
   os links, não a subida; a trava do ambiente barrou a troca sem ordem expressa).
+- **✅ EM PRODUÇÃO 03/12/2026 07:53 BRT** (ordem do Dennis: "Sim, subir"). Os 5 alterados do container conferidos por md5 = o que
+  estava no ar (`579e9d1`); `~/erp-backups/pre-loja-previa-link-20261203/deploy.sh`: `git archive 39d6b95` dos 6 arquivos → md5 →
+  `chown www-data` → `php -l` → `view:cache` como `www-data` → `php -l` nas 322 telas compiladas (0 erro) → `kill -USR2 32`.
+- **Os dois links da STILO VINTE** (gerados em produção, guardados em `links.json` na pasta do backup; valem até 02/01/2027 23:59 BRT):
+  versão 1 `…/loja/stilo-vinte?previa=1798945199.eyJ0b3BvIjoicm9zYSJ9.b551e262…` e versão 2
+  `…?previa=1798945199.eyJ0b3BvIjoidmluaG8ifQ.a24d6142…`. Para gerar outros: botão da aba Modelo do editor ou `PreviaLoja::link()`.
+- **Conferido em produção, sem login** (curl em `127.0.0.1:8091` com o host do ERP): **20 ✅ / 0 ❌** — sem link 503; link 1 abre na
+  versão 1 e link 2 na versão 2, com a faixa de prévia, `noindex`, logo em vinho e as 7 lojas; com o cookie do link 2 a lista de
+  produtos abre e segue na versão 2; assinatura alterada 503; o link da STILO não abre a Miss Merlinda; Cell Master no ar (início,
+  lista, carrinho) e `/login` 200, sem faixa de prévia; nenhum erro novo, nenhum 500.
+- **Não conferido:** abrir os links pelo endereço público de fora do servidor (daqui ele não responde: tempo esgotado, como antes).
+- **Rollback:** os 5 de `arquivos/` de volta, apagar `app/Services/LojaOnline/PreviaLoja.php`, `view:cache` + USR2 (os links param de abrir).
+- **Git:** produção = branch `loja-stilovinte-02dez` (`39d6b95`); `main` e GitHub em `78a4584` até o Dennis mandar.
