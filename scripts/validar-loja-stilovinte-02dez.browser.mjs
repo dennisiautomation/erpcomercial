@@ -32,7 +32,7 @@ diz(ini.modelo === 'stilovinte', 'Página usa o modelo exclusivo', ini.modelo);
 diz(/stilovinte-logo-dourada\.png/.test(ini.logo), 'Logo dourado no topo');
 diz(ini.topo === 'rgb(235, 155, 184)', 'Topo no rosa da marca', ini.topo);
 diz(ini.slides === 3 && ini.h1 === 'Moda, amor e preço' && /Bodoni/.test(ini.fonte), 'Capa com 3 telas, título em Bodoni', ini.h1);
-diz(/stilovinte-marca\.png/.test(ini.marca), 'Monograma SV na capa');
+diz(/stilovinte-marca\.svg/.test(ini.marca), 'Monograma SV na capa (vetor)');
 const marcaOk = await p.evaluate(async () => { const m = getComputedStyle(document.querySelector('.lj-slide'), '::after').backgroundImage.match(/url\("(.+?)"\)/); const r = await fetch(m[1]); return r.status; });
 diz(marcaOk === 200, 'Arquivo do monograma abre', 'status ' + marcaOk);
 

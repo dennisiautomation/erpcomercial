@@ -11817,3 +11817,29 @@ entrada é o `LojaOnlineMiddleware`.**
 - **Rollback:** os 5 de `arquivos/` de volta, apagar `app/Services/LojaOnline/PreviaLoja.php`, `view:cache` + USR2 (os links param de abrir).
 - **Git:** ajuste do editor/cabeçalho e link de prévia levados à `main` por avanço rápido e enviados ao GitHub em 03/12/2026
   (ordem do Dennis: "Sim, main e GitHub") → `main` = GitHub = produção.
+
+
+### Monograma SV da capa em VETOR + setas do carrossel na borda (03/12/2026) — na branch, AINDA NÃO em produção
+**O que o Dennis viu em produção (03/12, print da capa em tela de 1790 px):** "o SV está meio quadrado, sem resolução, a imagem do banner".
+
+- **Causa:** a única imagem do logo que temos é um JPEG de 1083 px e 26 KB, em que o SV tem 247 px de largura e a borda vem
+  borrada e com os quadradinhos da compressão. O `marca.png` da capa era esse recorte ampliado 5×: no tamanho da capa (400 px, 800
+  em tela de alta resolução) a borda aparecia ondulada.
+- **Correção:** o SV foi **redesenhado em vetor** → `resources/loja-modelos/stilovinte/marca.svg` (27 KB, nítido em qualquer tamanho).
+  `scripts/tracar-marca-stilovinte.py` (só numpy + Pillow) refaz o arquivo a partir de `origem-logo.jpg` (a imagem enviada, guardada na
+  mesma pasta): contorno em subpixel (marching squares), alisado ao longo da curva (5,5 px) **com os cantos preservados** (ângulo > 58°)
+  e escrito em curvas de Bézier — 3 formas (o S, o bico do S e o V); o dourado é um degradê vertical com as cores médias reais do
+  logo, linha a linha (11 paradas). A capa das duas versões usa o SVG (`$svMarca`); o `marca.png` fica só para o ícone.
+  `StiloVinte::arquivo()` copia o `marca.svg` para a pasta da loja no primeiro acesso (não precisa reinstalar o modelo).
+- **Setas do carrossel:** no estilo base elas ficam a 60 px da coluna central; em tela larga a da direita caía em cima do SV
+  (o painel vai até a borda da tela). No modelo `stilovinte` as duas ficam a 16 px da borda.
+- **Limite:** é um redesenho automático de uma imagem pequena — fiel no tamanho da tela, mas não é o arquivo original da marca. Com o
+  logo em vetor da cliente (AI, CDR, SVG ou PDF) troca-se só o `marca.svg`. O logo do cabeçalho e do rodapé (PNG de 1786 px mostrado
+  com 200 px) não tinha o defeito e não mudou.
+- **Armadilha 144:** captura com recorte (`clip`) no puppeteer redimensiona a janela e **reinicia a animação da capa** (o painel sai
+  como um fio na borda): usar `captureBeyondViewport: false`. É a armadilha 141 por outro caminho.
+- **Validação:** testes da loja online **54 ✅ / 0 ❌** (o modelo instala o `marca.svg` e a página o usa); navegador no ambiente `sv-*`:
+  o arquivo responde 200 como `image/svg+xml` nas duas versões, em 1790 px (2×) e no celular (3×); capturas ampliadas conferidas a
+  olho: `~/erp-validacao/loja-stilovinte-02dez/sv-vetor-duas-versoes.jpg`, `sv-vetor-v1-recorte.jpg`, `sv-vetor-celular.jpg`.
+- **Para subir:** 2 alterados (`app/Services/LojaOnline/Exclusivos/StiloVinte.php`, `resources/views/loja/modelos/stilovinte.blade.php`)
+  + 1 novo (`resources/loja-modelos/stilovinte/marca.svg`) → `view:cache` + USR2.

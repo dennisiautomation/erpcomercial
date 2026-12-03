@@ -270,6 +270,7 @@ class LojaRetiradaUnidadeTest extends TestCase
         $this->assertSame('stilovinte', $loja->modelo);
         $this->assertSame('loja-online/' . $this->empresa->id . '/stilovinte-logo-dourada.png', $loja->tema['logo']);
         Storage::disk('public')->assertExists('loja-online/' . $this->empresa->id . '/stilovinte-marca.png');
+        Storage::disk('public')->assertExists('loja-online/' . $this->empresa->id . '/stilovinte-marca.svg');
         $this->assertContains('lojas_mapa', array_column($loja->blocos, 'tipo'));
         $this->assertSame('lojastilovinte', $loja->opcao('instagram'));
         $this->assertArrayHasKey('montserrat', ModelosLoja::fontesDaLoja($loja));
@@ -279,7 +280,7 @@ class LojaRetiradaUnidadeTest extends TestCase
 
         // a página desenha o modelo, o mapa das lojas e (sem ponto marcado) só a lista
         $this->get('/loja/moda')->assertOk()
-            ->assertSee('data-modelo="stilovinte"', false)->assertSee('Moda, amor e preço')
+            ->assertSee('data-modelo="stilovinte"', false)->assertSee('Moda, amor e preço')->assertSee('stilovinte-marca.svg', false)
             ->assertSee('data-lj-mapa', false)->assertSee('Retire aqui a compra do site')
             ->assertDontSee('data-pontos=', false);
 

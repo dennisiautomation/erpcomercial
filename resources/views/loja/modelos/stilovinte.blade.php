@@ -5,7 +5,8 @@
   lançamentos, categorias, lojas físicas, novidades por e-mail); a identidade é a da Stilo Vinte.
 --}}
 @php
-    $svMarca = \App\Services\LojaOnline\Exclusivos\StiloVinte::arquivo($loja, 'marca.png');
+    // 03/12/2026: o monograma da capa é VETOR (marca.svg) — o PNG ampliado do logo de 1083 px ficava serrilhado no tamanho da capa.
+    $svMarca = \App\Services\LojaOnline\Exclusivos\StiloVinte::arquivo($loja, 'marca.svg');
     $svLogoDourada = \App\Services\LojaOnline\Exclusivos\StiloVinte::arquivo($loja, 'logo-dourada.png');
     // Versão 2 do topo (tema.topo = vinho): cabeçalho claro pede o logo em vinho — só quando o logo ainda é o do modelo.
     $svLogoVinho = \App\Services\LojaOnline\Exclusivos\StiloVinte::arquivo($loja, 'logo-vinho.png');
@@ -69,6 +70,9 @@
 [data-modelo=stilovinte] .lj-slide__img{inset:0 0 0 auto;width:min(48%,760px);clip-path:polygon(var(--sv-corte) 0,100% 0,100% 100%,0 100%)}
 [data-modelo=stilovinte] .lj-carrossel__pontos{color:var(--sv-tinta);mix-blend-mode:normal;justify-content:flex-start;left:max(16px,calc((100vw - 1320px)/2 + 16px));bottom:24px}
 [data-modelo=stilovinte] .lj-carrossel__seta{background:#fff;border-color:transparent;color:var(--sv-tinta)}
+/* setas na borda da tela: em tela larga a seta da direita caía em cima do SV (o painel vai até a borda) */
+[data-modelo=stilovinte] .lj-carrossel__seta{left:16px}
+[data-modelo=stilovinte] .lj-carrossel__seta[data-d="1"]{left:auto;right:16px}
 @media (max-width:859px){
   [data-modelo=stilovinte] .lj-carrossel,[data-modelo=stilovinte] .lj-carrossel[data-altura=alta]{--alt:auto}
   [data-modelo=stilovinte] .lj-slide{flex-direction:column;align-items:stretch}

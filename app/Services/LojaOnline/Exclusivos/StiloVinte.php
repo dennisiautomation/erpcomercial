@@ -32,7 +32,7 @@ class StiloVinte
     public const CHAVE = 'stilovinte';
 
     private const ARQUIVOS = [
-        'logo.png', 'logo-dourada.png', 'logo-vinho.png', 'marca.png', 'favicon.png', 'compartilhar.jpg',
+        'logo.png', 'logo-dourada.png', 'logo-vinho.png', 'marca.png', 'marca.svg', 'favicon.png', 'compartilhar.jpg',
         'ex-1.jpg', 'ex-2.jpg', 'ex-3.jpg', 'ex-4.jpg', 'ex-5.jpg', 'ex-6.jpg', 'ex-7.jpg', 'ex-8.jpg',
     ];
 
