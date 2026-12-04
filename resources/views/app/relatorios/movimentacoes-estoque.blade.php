@@ -69,6 +69,9 @@
     $usuarioNome = $usuarioId ? ($usuarios->firstWhere('id', $usuarioId)->name ?? '-') : 'Todos';
     $categoriaNome = $categoriaId ? ($categorias->firstWhere('id', $categoriaId)->nome ?? '-') : 'Todas';
     $saldoPeriodo = (float) $totais->entrou - (float) $totais->saiu;
+    $rs = fn ($v) => 'R$ ' . number_format((float) $v, 2, ',', '.');
+    $est = fn ($n) => (int) $n > 0 ? '<span class="text-warning fw-bold" title="Inclui valor estimado pelo preço de venda do cadastro">*</span>' : '';
+    $temEstimado = ((int) $totais->est_entrou + (int) $totais->est_saiu) > 0;
     $badgeTipo = fn ($t) => match ($t) {
         'entrada', 'devolucao' => 'bg-success',
         'saida', 'perda' => 'bg-danger',
@@ -249,18 +252,21 @@
         <i class="bi bi-box-arrow-in-down kpi-ico text-success"></i>
         <div class="kpi-label">Entrou no estoque</div>
         <div class="kpi-value text-success" id="kpi-entrou">{{ $qtd($totais->entrou) }}</div>
+        <div class="kpi-sub fw-semibold text-success" id="kpi-v-entrou">{{ $rs($totais->v_entrou) }}{!! $est($totais->est_entrou) !!}</div>
         <div class="kpi-sub">{{ number_format($totais->mov_entrada, 0, ',', '.') }} movimentação(ões) para cima</div>
     </div>
     <div class="kpi">
         <i class="bi bi-box-arrow-up kpi-ico text-danger"></i>
         <div class="kpi-label">Saiu do estoque</div>
         <div class="kpi-value text-danger" id="kpi-saiu">{{ $qtd($totais->saiu) }}</div>
+        <div class="kpi-sub fw-semibold text-danger" id="kpi-v-saiu">{{ $rs($totais->v_saiu) }}{!! $est($totais->est_saiu) !!}</div>
         <div class="kpi-sub">{{ number_format($totais->mov_saida, 0, ',', '.') }} movimentação(ões) para baixo</div>
     </div>
     <div class="kpi">
         <i class="bi bi-plus-slash-minus kpi-ico"></i>
         <div class="kpi-label">Saldo do período (entrou − saiu)</div>
         <div class="kpi-value" id="kpi-saldo">{{ $saldoPeriodo > 0 ? '+' : '' }}{{ $qtd($saldoPeriodo) }}</div>
+        <div class="kpi-sub fw-semibold" id="kpi-v-saldo">{{ $rs((float) $totais->v_entrou - (float) $totais->v_saiu) }}{!! $est((int) $totais->est_entrou + (int) $totais->est_saiu) !!}</div>
         <div class="kpi-sub">só das movimentações filtradas</div>
     </div>
     <div class="kpi">
@@ -277,17 +283,19 @@
             <div class="card-header bg-white"><h6 class="mb-0 fw-semibold"><i class="bi bi-tags me-1"></i>Por tipo</h6></div>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0" id="tabela-tipos">
-                    <thead class="table-light"><tr><th>Tipo</th><th class="text-end">Movimentações</th><th class="text-end">Entrou</th><th class="text-end">Saiu</th></tr></thead>
+                    <thead class="table-light"><tr><th>Tipo</th><th class="text-end">Movimentações</th><th class="text-end">Entrou</th><th class="text-end">Valor entrou</th><th class="text-end">Saiu</th><th class="text-end">Valor saiu</th></tr></thead>
                     <tbody>
                         @forelse($porTipo as $t)
                         <tr>
                             <td>{{ $t->label }}</td>
                             <td class="text-end text-muted">{{ number_format($t->movimentos, 0, ',', '.') }}</td>
                             <td class="text-end text-success">{{ $qtd($t->entrou) }}</td>
+                            <td class="text-end text-success text-nowrap">{{ $rs($t->v_entrou) }}{!! $est($t->est_entrou) !!}</td>
                             <td class="text-end text-danger">{{ $qtd($t->saiu) }}</td>
+                            <td class="text-end text-danger text-nowrap">{{ $rs($t->v_saiu) }}{!! $est($t->est_saiu) !!}</td>
                         </tr>
                         @empty
-                        <tr><td colspan="4" class="text-center text-muted py-3">Sem movimentações no período.</td></tr>
+                        <tr><td colspan="6" class="text-center text-muted py-3">Sem movimentações no período.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -300,17 +308,19 @@
             <div class="card-header bg-white"><h6 class="mb-0 fw-semibold"><i class="bi bi-shop me-1"></i>Por loja</h6></div>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0" id="tabela-lojas">
-                    <thead class="table-light"><tr><th>Loja</th><th class="text-end">Movimentações</th><th class="text-end">Entrou</th><th class="text-end">Saiu</th></tr></thead>
+                    <thead class="table-light"><tr><th>Loja</th><th class="text-end">Movimentações</th><th class="text-end">Entrou</th><th class="text-end">Valor entrou</th><th class="text-end">Saiu</th><th class="text-end">Valor saiu</th></tr></thead>
                     <tbody>
                         @forelse($porLoja as $l)
                         <tr>
                             <td>{{ $l->loja }}</td>
                             <td class="text-end text-muted">{{ number_format($l->movimentos, 0, ',', '.') }}</td>
                             <td class="text-end text-success">{{ $qtd($l->entrou) }}</td>
+                            <td class="text-end text-success text-nowrap">{{ $rs($l->v_entrou) }}{!! $est($l->est_entrou) !!}</td>
                             <td class="text-end text-danger">{{ $qtd($l->saiu) }}</td>
+                            <td class="text-end text-danger text-nowrap">{{ $rs($l->v_saiu) }}{!! $est($l->est_saiu) !!}</td>
                         </tr>
                         @empty
-                        <tr><td colspan="4" class="text-center text-muted py-3">Sem movimentações no período.</td></tr>
+                        <tr><td colspan="6" class="text-center text-muted py-3">Sem movimentações no período.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -341,7 +351,7 @@
             <thead class="table-light">
                 <tr>
                     <th>Código</th><th>Produto</th><th>Categoria</th>
-                    <th class="text-end">Entrou</th><th class="text-end">Saiu</th>
+                    <th class="text-end">Entrou</th><th class="text-end">Valor entrou</th><th class="text-end">Saiu</th><th class="text-end">Valor saiu</th>
                     <th class="text-end">Saldo do período</th><th class="text-end">Movimentações</th>
                 </tr>
             </thead>
@@ -352,12 +362,14 @@
                     <td><a href="{{ $url(['ver' => 'itens', 'produto_id' => $r->id]) }}" title="Ver as movimentações deste produto">{{ $r->produto }}</a></td>
                     <td class="small text-muted">{{ $r->categoria }}</td>
                     <td class="text-end text-success">{{ $qtd($r->entrou) }}</td>
+                    <td class="text-end text-success text-nowrap">{{ $rs($r->v_entrou) }}{!! $est($r->est_entrou) !!}</td>
                     <td class="text-end text-danger">{{ $qtd($r->saiu) }}</td>
+                    <td class="text-end text-danger text-nowrap">{{ $rs($r->v_saiu) }}{!! $est($r->est_saiu) !!}</td>
                     <td class="text-end fw-semibold">{{ $r->saldo > 0 ? '+' : '' }}{{ $qtd($r->saldo) }}</td>
                     <td class="text-end text-muted">{{ number_format($r->movimentos, 0, ',', '.') }}</td>
                 </tr>
                 @empty
-                <tr><td colspan="7" class="text-center text-muted py-5">Nenhuma movimentação com esses filtros.</td></tr>
+                <tr><td colspan="9" class="text-center text-muted py-5">Nenhuma movimentação com esses filtros.</td></tr>
                 @endforelse
             </tbody>
             @if($resumo->isNotEmpty())
@@ -365,7 +377,9 @@
                 <tr>
                     <td colspan="3" class="fw-semibold">Total do relatório</td>
                     <td class="text-end fw-semibold">{{ $qtd($totais->entrou) }}</td>
+                    <td class="text-end fw-semibold text-nowrap">{{ $rs($totais->v_entrou) }}{!! $est($totais->est_entrou) !!}</td>
                     <td class="text-end fw-semibold">{{ $qtd($totais->saiu) }}</td>
+                    <td class="text-end fw-semibold text-nowrap">{{ $rs($totais->v_saiu) }}{!! $est($totais->est_saiu) !!}</td>
                     <td class="text-end fw-bold">{{ $saldoPeriodo > 0 ? '+' : '' }}{{ $qtd($saldoPeriodo) }}</td>
                     <td class="text-end">{{ number_format($totais->movimentos, 0, ',', '.') }}</td>
                 </tr>
@@ -388,7 +402,7 @@
             <thead class="table-light">
                 <tr>
                     <th>Data</th><th>Loja</th><th>Produto</th><th>Tipo</th>
-                    <th class="text-end">Entrou</th><th class="text-end">Saiu</th>
+                    <th class="text-end">Entrou</th><th class="text-end">Saiu</th><th class="text-end">Valor</th>
                     <th class="text-end">Saldo antes → depois</th><th>Usuário</th><th>Lançado por</th><th>Observações</th>
                 </tr>
             </thead>
@@ -401,13 +415,14 @@
                     <td><span class="badge {{ $badgeTipo($l->tipo) }} rounded-pill">{{ $l->tipo_label }}</span></td>
                     <td class="text-end text-success fw-semibold">{{ $l->entrou > 0 ? $qtd($l->entrou) : '' }}</td>
                     <td class="text-end text-danger fw-semibold">{{ $l->saiu > 0 ? $qtd($l->saiu) : '' }}</td>
+                    <td class="text-end text-nowrap">{{ $rs(((float) $l->entrou + (float) $l->saiu) * (float) $l->valor_unit) }}{!! $est($l->estimado) !!}<br><span class="small text-muted">{{ $rs($l->valor_unit) }} un.</span></td>
                     <td class="text-end text-nowrap small"><span class="text-muted">{{ $qtd($l->antes) }}</span> → <strong>{{ $qtd($l->depois) }}</strong></td>
                     <td class="small">{{ $l->usuario ?? '-' }}</td>
                     <td class="small text-nowrap">{{ $l->origem_label }}</td>
                     <td class="small text-muted obs-mov">{{ \Illuminate\Support\Str::limit((string) $l->observacoes, $imprimir ? 200 : 80) }}</td>
                 </tr>
                 @empty
-                <tr><td colspan="10" class="text-center text-muted py-5">Nenhuma movimentação com esses filtros.</td></tr>
+                <tr><td colspan="11" class="text-center text-muted py-5">Nenhuma movimentação com esses filtros.</td></tr>
                 @endforelse
             </tbody>
             @if($itens->isNotEmpty())
@@ -416,6 +431,7 @@
                     <td colspan="4" class="fw-semibold">Total do relatório</td>
                     <td class="text-end fw-semibold">{{ $qtd($totais->entrou) }}</td>
                     <td class="text-end fw-semibold">{{ $qtd($totais->saiu) }}</td>
+                    <td class="text-end fw-semibold small text-nowrap">entrou {{ $rs($totais->v_entrou) }}{!! $est($totais->est_entrou) !!}<br>saiu {{ $rs($totais->v_saiu) }}{!! $est($totais->est_saiu) !!}</td>
                     <td colspan="4"></td>
                 </tr>
             </tfoot>
@@ -427,6 +443,12 @@
     @endif
 </div>
 @endif
+<p class="small text-muted mb-4" id="nota-valores">
+    Valores: o valor unitário gravado em cada movimentação (venda e devolução = preço praticado; nota de entrada = custo).
+    @if($temEstimado)
+    <span class="text-warning fw-bold">*</span> Movimentação sem valor gravado (ex.: ajuste manual de produto sem preço de custo): estimado pelo preço de venda do cadastro do produto.
+    @endif
+</p>
 @endsection
 
 @push('scripts')

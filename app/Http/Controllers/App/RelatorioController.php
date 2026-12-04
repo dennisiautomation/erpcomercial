@@ -597,6 +597,14 @@ class RelatorioController extends Controller
             WHEN m.quantidade_posterior = m.quantidade_anterior AND m.tipo IN ('entrada','devolucao') THEN m.quantidade ELSE 0 END";
         $sqlSaiu = "CASE WHEN m.quantidade_posterior < m.quantidade_anterior THEN m.quantidade_anterior - m.quantidade_posterior
             WHEN m.quantidade_posterior = m.quantidade_anterior AND m.tipo IN ('saida','perda','bonificacao') THEN m.quantidade ELSE 0 END";
+        // Valor unitário da linha: o gravado na movimentação (venda/devolução = preço praticado,
+        // nota de entrada = custo). Sem valor gravado (ex.: ajuste manual com produto sem custo),
+        // estima pelo preço de venda do cadastro e a tela marca com *.
+        $sqlValor = "CASE WHEN m.custo_unitario > 0 THEN m.custo_unitario ELSE COALESCE(p.preco_venda, 0) END";
+        $sqlEstimado = "CASE WHEN COALESCE(m.custo_unitario, 0) > 0 THEN 0 ELSE 1 END";
+        $sqlValores = "COALESCE(SUM(($sqlEntrou) * ($sqlValor)), 0) as v_entrou, COALESCE(SUM(($sqlSaiu) * ($sqlValor)), 0) as v_saiu,
+            COALESCE(SUM(CASE WHEN ($sqlEstimado) = 1 AND ($sqlEntrou) > 0 THEN 1 ELSE 0 END), 0) as est_entrou,
+            COALESCE(SUM(CASE WHEN ($sqlEstimado) = 1 AND ($sqlSaiu) > 0 THEN 1 ELSE 0 END), 0) as est_saiu";
 
         $base = function () use ($empresaId, $lojasSelecionadas, $dataInicio, $dataFim, $tiposSelecionados, $sentido, $origem,
             $categoriaId, $produtoFiltro, $usuarioId, $sqlEntrou, $sqlSaiu) {
@@ -634,10 +642,10 @@ class RelatorioController extends Controller
         $totais = $base()->selectRaw("COUNT(*) as movimentos, COUNT(DISTINCT m.produto_id) as produtos,
             COALESCE(SUM($sqlEntrou), 0) as entrou, COALESCE(SUM($sqlSaiu), 0) as saiu,
             COALESCE(SUM(CASE WHEN ($sqlEntrou) > 0 THEN 1 ELSE 0 END), 0) as mov_entrada,
-            COALESCE(SUM(CASE WHEN ($sqlSaiu) > 0 THEN 1 ELSE 0 END), 0) as mov_saida")->first();
+            COALESCE(SUM(CASE WHEN ($sqlSaiu) > 0 THEN 1 ELSE 0 END), 0) as mov_saida, $sqlValores")->first();
 
         $porTipo = $base()->groupBy('m.tipo')
-            ->selectRaw("m.tipo, COUNT(*) as movimentos, SUM($sqlEntrou) as entrou, SUM($sqlSaiu) as saiu")
+            ->selectRaw("m.tipo, COUNT(*) as movimentos, SUM($sqlEntrou) as entrou, SUM($sqlSaiu) as saiu, $sqlValores")
             ->get()->map(function ($r) use ($tiposValidos) {
                 $r->label = $tiposValidos[$r->tipo] ?? ucfirst($r->tipo);
 
@@ -645,7 +653,7 @@ class RelatorioController extends Controller
             })->sortByDesc('movimentos')->values();
 
         $porLoja = $base()->join('unidades as un', 'un.id', '=', 'm.unidade_id')->groupBy('m.unidade_id', 'un.nome')
-            ->selectRaw("un.nome as loja, COUNT(*) as movimentos, SUM($sqlEntrou) as entrou, SUM($sqlSaiu) as saiu")
+            ->selectRaw("un.nome as loja, COUNT(*) as movimentos, SUM($sqlEntrou) as entrou, SUM($sqlSaiu) as saiu, $sqlValores")
             ->orderBy('un.nome')->get();
 
         $ordens = ['saiu' => 'saiu DESC', 'entrou' => 'entrou DESC', 'saldo' => 'saldo DESC', 'nome' => 'p.descricao ASC'];
@@ -653,7 +661,7 @@ class RelatorioController extends Controller
         $resumoQuery = $base()->leftJoin('categorias as c', 'c.id', '=', 'p.categoria_id')
             ->groupBy('p.id', 'p.codigo_interno', 'p.descricao', 'c.nome')
             ->selectRaw("p.id, p.codigo_interno as codigo, p.descricao as produto, c.nome as categoria, COUNT(*) as movimentos,
-                SUM($sqlEntrou) as entrou, SUM($sqlSaiu) as saiu, SUM($sqlEntrou) - SUM($sqlSaiu) as saldo")
+                SUM($sqlEntrou) as entrou, SUM($sqlSaiu) as saiu, SUM($sqlEntrou) - SUM($sqlSaiu) as saldo, $sqlValores")
             ->orderByRaw($ordens[$ordem])->orderBy('p.descricao')->orderBy('p.id');
 
         $itensQuery = $base()
@@ -666,6 +674,7 @@ class RelatorioController extends Controller
             })
             ->selectRaw("m.id, m.created_at, m.tipo, m.quantidade_anterior as antes, m.quantidade_posterior as depois,
                 m.origem_tipo, m.origem_id, m.observacoes, ($sqlEntrou) as entrou, ($sqlSaiu) as saiu,
+                ($sqlValor) as valor_unit, ($sqlEstimado) as estimado,
                 p.codigo_interno as codigo, p.descricao as produto, c.nome as categoria, un.nome as loja,
                 e.nome as local, e.is_padrao as local_padrao, us.name as usuario, v.numero as venda_numero")
             ->orderByDesc('m.created_at')->orderByDesc('m.id');
@@ -692,23 +701,26 @@ class RelatorioController extends Controller
 
         $ver = $request->ver === 'itens' ? 'itens' : 'resumo';
         $num = fn ($v) => round((float) $v, 3);
+        $din = fn ($v) => round((float) $v, 2);
         $periodoArquivo = $dataInicio->format('Y-m-d') . '-a-' . $dataFim->format('Y-m-d');
 
         // Planilha (.xlsx): a aba que está aberta, inteira (sem paginação)
         if ($request->boolean('planilha')) {
             if ($ver === 'itens') {
-                $cab = ['Data', 'Loja', 'Estoque', 'Código', 'Produto', 'Categoria', 'Tipo', 'Entrou', 'Saiu', 'Saldo antes', 'Saldo depois', 'Usuário', 'Lançado por', 'Observações'];
+                $cab = ['Data', 'Loja', 'Estoque', 'Código', 'Produto', 'Categoria', 'Tipo', 'Entrou', 'Saiu', 'Valor unit. (R$)', 'Valor entrou (R$)', 'Valor saiu (R$)', 'Valor estimado', 'Saldo antes', 'Saldo depois', 'Usuário', 'Lançado por', 'Observações'];
                 $dados = $itensQuery->limit(50000)->get()->map($prepararItem)->map(fn ($l) => [
                     $l->data->format('d/m/Y H:i'), $l->loja, $l->local ?? '', $l->codigo, $l->produto, $l->categoria ?? '',
-                    $l->tipo_label, $num($l->entrou), $num($l->saiu), $num($l->antes), $num($l->depois),
+                    $l->tipo_label, $num($l->entrou), $num($l->saiu), $din($l->valor_unit), $din($l->entrou * $l->valor_unit), $din($l->saiu * $l->valor_unit),
+                    $l->estimado ? 'Sim (preço de venda do cadastro)' : '', $num($l->antes), $num($l->depois),
                     $l->usuario ?? '', $l->origem_label, (string) $l->observacoes,
                 ])->all();
 
                 return Planilha::download($cab, $dados, 'movimentacoes-estoque-' . $periodoArquivo, 'Movimentações');
             }
-            $cab = ['Código', 'Produto', 'Categoria', 'Entrou', 'Saiu', 'Saldo do período', 'Movimentações'];
+            $cab = ['Código', 'Produto', 'Categoria', 'Entrou', 'Valor entrou (R$)', 'Saiu', 'Valor saiu (R$)', 'Saldo do período', 'Movimentações', 'Valor estimado'];
             $dados = $resumoQuery->get()->map(fn ($r) => [
-                $r->codigo, $r->produto, $r->categoria ?? '', $num($r->entrou), $num($r->saiu), $num($r->saldo), (int) $r->movimentos,
+                $r->codigo, $r->produto, $r->categoria ?? '', $num($r->entrou), $din($r->v_entrou), $num($r->saiu), $din($r->v_saiu), $num($r->saldo), (int) $r->movimentos,
+                ($r->est_entrou + $r->est_saiu) > 0 ? 'Sim, em parte (preço de venda do cadastro)' : '',
             ])->all();
 
             return Planilha::download($cab, $dados, 'entradas-e-saidas-por-produto-' . $periodoArquivo, 'Por produto');
