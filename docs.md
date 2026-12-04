@@ -11932,3 +11932,23 @@ botão "Cartão sem desconto em todos", duplicar a #17 traz o Biquini, detalhe e
   Estado de antes em `stilo-promocoes-antes.txt`. As duas promoções **continuam valendo nas lojas** (a #19 nas 8, até 05/12) — encerrar é do Dennis/Pedro.
 - **Armadilha 145:** o PDV guarda os preços do produto no momento em que ele entra na venda; mudar a promoção com o item já na tela não
   recalcula — tirar o item e bipar de novo (ou recarregar o PDV).
+
+### "Regra da loja" em loja de preço no cartão: o cartão fica no cadastrado (04/12/2026) — EM PRODUÇÃO 04/12 07:59 BRT
+**O que o Dennis explicou:** "cadastro a promoção, coloco o valor em dinheiro, o cartão eu digo que é a regra da loja; no PDV o valor da
+promoção ele acata para dinheiro, mas quando seleciono o cartão ele não muda para o valor do cartão." O PDV estava certo em trocar de
+tabela; o defeito era a conta: nas lojas "preço cadastrado = cartão" da STILO (desconto à vista 0%) a regra dava cartão = promoção.
+
+- **`TabelaPrecoService::precosDoProduto`:** loja `preco_base = 'cartao'` + produto com preço PRÓPRIO em `produto_precos` (cartão fixo
+  ou PIX fixo — `produtoTemPrecoProprio`) → com o cartão na "Regra da loja", débito e crédito ficam no preço normal; a promoção baixa
+  só o à vista. Produto sem preço próprio nessa loja segue promo ÷ (1 − desconto) (DK: 5%). Loja `avista` não muda (DONA DOURO, MISS
+  MERLINDA, CELL MASTER e as lojas 17/18 da STILO: cartão = promoção + % da loja).
+- **Validação:** `PromocaoTest` antes 25 ✅ / 1 ❌ → depois 26 ✅ / 0 ❌ (Beach Gloss 50/55 e Ricca 66 com PIX 60 na loja "cartão";
+  loja na regra de sempre sem mudança). Suíte 596: 594 ✅ e as 2 falhas antigas. Navegador, ambiente descartável `pc-app`, criando
+  promoção NOVA e lendo o que o PDV recebe (`/app/pdv/produto/{código}`): só o à vista digitado **11 ✅ / 0 ❌** (Jeri 30 / 38,50) e
+  escolhendo "Regra da loja" **12 ✅ / 0 ❌** (Ricca 30 / 66 / 66).
+- **Subida 07:59 BRT:** serviço do container = `main` (md5); de antes em `~/erp-backups/pre-promocao-regra-loja-cartao-20261204/arquivos/`;
+  `git archive b5a949f` (serviço + texto do assistente) → md5 → `php -l` → `view:cache` → USR2 → `queue:restart`.
+  **Preços das 80 linhas de promoção no ar (todas as empresas) iguais antes e depois** (`precos-antes.txt` × `precos-depois.txt`).
+  Simulação em produção dentro de transação desfeita (`simular.php`): promoção nova da STILO na loja 9, Bermuda Jeans em "Regra da
+  loja" e Bermuda Linho em "Não muda" → as duas à vista 10 / cartão 33 (o normal); nada ficou no banco. `/login` 200, nenhum erro novo.
+- **Rollback:** `arquivos/` de volta + `view:cache` + USR2 + `queue:restart`.
