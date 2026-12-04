@@ -200,7 +200,7 @@ class PromocaoTest extends TestCase
         $this->actingAsUser($this->dono, $this->unidade)
             ->post(route('app.promocoes.store'), $this->payload())
             ->assertSessionHasErrors('conflitos');
-        $this->assertSame(1, Promocao::withoutGlobalScopes()->count());
+        $this->assertSame(1, Promocao::withoutGlobalScopes()->publicadas()->count());
 
         $erro = session('errors')->first('conflitos');
         $this->assertStringContainsString('BIQUINI ESTAMPADO', $erro);
@@ -238,7 +238,11 @@ class PromocaoTest extends TestCase
         $u->post(route('app.promocoes.store'), $this->payload(['itens' => [['produto_id' => $alheio->id, 'tipo' => 'percentual', 'valor' => 10]]]))
             ->assertSessionHasErrors('itens.0.produto_id');
 
-        $this->assertSame(0, Promocao::withoutGlobalScopes()->count());
+        // Nada publicado; o que foi recusado ficou só como rascunho (04/12/2026), sem o produto de outra empresa
+        $this->assertSame(0, Promocao::withoutGlobalScopes()->publicadas()->count());
+        foreach (Promocao::withoutGlobalScopes()->get() as $r) {
+            $this->assertNotContains($alheio->id, array_column($r->rascunho['itens'] ?? [], 'produto_id'));
+        }
     }
 
     public function test_duplicar_traz_produtos_e_precos_e_a_tela_nova_sugere_a_ultima(): void
@@ -338,7 +342,7 @@ class PromocaoTest extends TestCase
         // Escolheu cartão e não pôs valor
         $u->post(route('app.promocoes.store'), $this->payload($itens(['cartao_tipo' => 'preco', 'cartao_valor' => ''])))
             ->assertSessionHasErrors('itens.0.cartao_valor');
-        $this->assertSame(0, Promocao::withoutGlobalScopes()->count());
+        $this->assertSame(0, Promocao::withoutGlobalScopes()->publicadas()->count());
 
         // Certo: cartão R$ 95; e outro produto pela regra da loja (vazio)
         $u->post(route('app.promocoes.store'), $this->payload(['itens' => [
@@ -346,7 +350,7 @@ class PromocaoTest extends TestCase
             ['produto_id' => $this->outro->id, 'tipo' => 'preco', 'valor' => 39.9, 'cartao_tipo' => '', 'cartao_valor' => ''],
         ]]))->assertSessionHasNoErrors();
 
-        $p = Promocao::withoutGlobalScopes()->with('itens')->sole();
+        $p = Promocao::withoutGlobalScopes()->publicadas()->with('itens')->sole();
         $i1 = $p->itens->firstWhere('produto_id', $this->produto->id);
         $i2 = $p->itens->firstWhere('produto_id', $this->outro->id);
         $this->assertSame('preco', $i1->cartao_tipo);
@@ -464,6 +468,85 @@ class PromocaoTest extends TestCase
         $this->actingAsUser($this->dono, $this->unidade)->post(route('app.promocoes.store'), $this->payload(['itens' => [
             ['produto_id' => $brinde->id, 'tipo' => 'percentual', 'valor' => 10],
         ]]))->assertSessionHasErrors('itens.0.produto_id');
+    }
+
+    /* ---------------- salvar recusado não perde o que foi montado (04/12/2026, STILO) ---------------- */
+
+    /**
+     * 04/12/2026: alguém da STILO montou a promoção inteira, o "Salvar promoção" foi recusado
+     * (produto já em outra promoção) e a lista montada se perdeu. Agora o que foi recusado
+     * fica guardado como rascunho e a pessoa volta para ele com o motivo na tela.
+     */
+    public function test_salvar_recusado_guarda_o_que_foi_montado_como_rascunho(): void
+    {
+        $this->promocao([[$this->produto, 'percentual', 10]], [$this->unidade], '2026-11-14', '2026-11-30', 'Natal');
+        $envio = $this->payload(['itens' => [
+            ['produto_id' => $this->produto->id, 'tipo' => 'preco', 'valor' => 40, 'cartao_tipo' => 'normal', 'cartao_valor' => ''],
+            ['produto_id' => $this->outro->id, 'tipo' => 'preco', 'valor' => 39.9, 'cartao_tipo' => '', 'cartao_valor' => ''],
+        ]]);
+
+        $resp = $this->actingAsUser($this->dono, $this->unidade)->post(route('app.promocoes.store'), $envio);
+        $r = Promocao::withoutGlobalScopes()->where('situacao', 'rascunho')->sole();
+        $resp->assertRedirect(route('app.promocoes.editar', $r))->assertSessionHasErrors(['conflitos', 'rascunho_guardado']);
+        $this->assertStringContainsString('NÃO está valendo', session('errors')->first('rascunho_guardado'));
+        $this->assertStringContainsString('2 produto(s)', session('errors')->first('rascunho_guardado'));
+
+        $this->assertSame('Semana do Biquíni', $r->nome);
+        $this->assertSame('2026-11-12', $r->rascunho['data_inicio']);
+        $this->assertSame([$this->unidade->id], $r->rascunho['unidades']);
+        $this->assertEquals([
+            ['produto_id' => $this->produto->id, 'tipo' => 'preco', 'valor' => 40.0, 'cartao_tipo' => 'normal', 'cartao_valor' => null],
+            ['produto_id' => $this->outro->id, 'tipo' => 'preco', 'valor' => 39.9, 'cartao_tipo' => null, 'cartao_valor' => null],
+        ], $r->rascunho['itens']);
+        // Rascunho não muda preço
+        $this->assertSame(100.0, $this->precos($this->produto, $this->unidade)['dinheiro_pix']);
+
+        // A tela do rascunho abre com tudo que foi montado e com o motivo da recusa
+        $tela = $this->actingAsUser($this->dono, $this->unidade)->get(route('app.promocoes.editar', $r));
+        $tela->assertOk()->assertSee('Continuar rascunho')->assertSee('"nome":"Semana do Biqu', false)
+            ->assertSee('"produto_id":' . $this->produto->id, false)->assertSee('"cartao_tipo":"normal"', false);
+
+        // Tentou de novo sem corrigir: o MESMO rascunho é atualizado, não nasce outro
+        $versao = $r->fresh()->updated_at->format('Y-m-d H:i:s.u');
+        $this->travar(1);
+        $this->actingAsUser($this->dono, $this->unidade)->post(route('app.promocoes.store'),
+            ['promocao_id' => $r->id, 'versao' => $versao, 'nome' => 'Semana do Biquíni 2'] + $envio)
+            ->assertRedirect(route('app.promocoes.editar', $r))->assertSessionHasErrors('conflitos');
+        $this->assertSame(1, Promocao::withoutGlobalScopes()->where('situacao', 'rascunho')->count());
+        $this->assertSame('Semana do Biquíni 2', $r->fresh()->nome);
+
+        // Corrigiu (tirou o produto que já estava na "Natal") e salvou: o mesmo registro vira a promoção
+        $versao = $r->fresh()->updated_at->format('Y-m-d H:i:s.u');
+        $this->actingAsUser($this->dono, $this->unidade)->post(route('app.promocoes.store'), [
+            'promocao_id' => $r->id, 'versao' => $versao,
+            'itens' => [['produto_id' => $this->outro->id, 'tipo' => 'preco', 'valor' => 39.9, 'cartao_tipo' => 'normal', 'cartao_valor' => '']],
+        ] + $envio)->assertRedirect(route('app.promocoes.show', $r))->assertSessionHasNoErrors();
+        $r->refresh();
+        $this->assertSame('publicada', $r->situacao);
+        $this->assertNull($r->rascunho);
+        $this->assertSame(2, Promocao::withoutGlobalScopes()->count());
+        Carbon::setTestNow('2026-11-12 10:00:00');
+        $this->assertSame(39.9, $this->precos($this->outro, $this->unidade)['dinheiro_pix']);
+    }
+
+    public function test_salvar_recusado_sem_nada_montado_ou_em_promocao_agendada_nao_vira_rascunho(): void
+    {
+        // Nada montado (sem nome e sem produto): só o erro, como sempre
+        $this->actingAsUser($this->dono, $this->unidade)->post(route('app.promocoes.store'), ['nome' => '', 'itens' => []])
+            ->assertSessionHasErrors('nome');
+        $this->assertSame(0, Promocao::withoutGlobalScopes()->count());
+
+        // Mudança recusada numa promoção agendada: ela fica como estava e não nasce rascunho
+        $this->promocao([[$this->produto, 'percentual', 10]], [$this->unidade], '2026-11-14', '2026-11-30', 'Natal');
+        $agendada = $this->promocao([[$this->outro, 'percentual', 10]], [$this->unidade], '2026-11-12', '2026-11-15', 'Agendada');
+        $this->actingAsUser($this->dono, $this->unidade)->post(route('app.promocoes.store'), $this->payload([
+            'promocao_id' => $agendada->id, 'versao' => $agendada->fresh()->updated_at->format('Y-m-d H:i:s.u'),
+        ]))->assertSessionHasErrors('conflitos');
+        $this->assertSame(0, Promocao::withoutGlobalScopes()->where('situacao', 'rascunho')->count());
+        $agendada->refresh();
+        $this->assertSame('Agendada', $agendada->nome);
+        $this->assertSame('publicada', $agendada->situacao);
+        $this->assertCount(1, $agendada->itens);
     }
 
     /* ---------------- rascunho: salvar e continuar depois, por outro atendente (05/11) ---------------- */

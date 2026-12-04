@@ -11952,3 +11952,24 @@ tabela; o defeito era a conta: nas lojas "preço cadastrado = cartão" da STILO 
   Simulação em produção dentro de transação desfeita (`simular.php`): promoção nova da STILO na loja 9, Bermuda Jeans em "Regra da
   loja" e Bermuda Linho em "Não muda" → as duas à vista 10 / cartão 33 (o normal); nada ficou no banco. `/login` 200, nenhum erro novo.
 - **Rollback:** `arquivos/` de volta + `view:cache` + USR2 + `queue:restart`.
+
+### Salvar promoção recusado guarda o que foi montado como rascunho (04/12/2026, 4ª rodada, mesma branch)
+
+- **O que aconteceu:** 04/12, 09:12–09:52 BRT, alguém da STILO VINTE montou uma promoção inteira; o "Salvar promoção" foi recusado
+  pela validação (POST `/app/promocoes` → 302 de volta a `/nova`) e a lista com os preços se perdeu: nada tinha sido gravado em lugar
+  nenhum (nem rascunho, nem sessão), não deu para recuperar.
+- **Agora:** `PromocaoController::store` virou um invólucro de `publicar()` (o corpo de antes). Se a validação recusa, `guardarRecusada()`
+  grava o que veio como **rascunho** (`gravarRascunho()`, a mesma gravação do botão "Salvar rascunho": só lojas do usuário e produtos da
+  empresa) e a pessoa cai em `promocoes/{id}/editar` com o motivo da recusa e o aviso "A promoção ainda NÃO está valendo… ficou guardado
+  como rascunho". O aviso vai como erro (`rascunho_guardado`), porque a caixa de erro não some sozinha (a amarela some em 7 s). Sem
+  `withInput`: a tela lê o rascunho gravado, já com `promocao_id` e `versao` certos — tentar de novo atualiza o MESMO rascunho; corrigido,
+  o mesmo registro vira a promoção.
+- **Não vira rascunho** (segue o erro de sempre, voltando para a tela): nada montado (sem nome e sem produto); mudança recusada numa
+  promoção **agendada** (ela fica como estava); rascunho que outra pessoa salvou depois (versão diferente); falha ao gravar (`report`).
+- **Rascunho não muda preço e não bloqueia conflito** (já era assim): só existe na lista de promoções como "Rascunho".
+- **Validação:** `PromocaoTest` com 2 testes novos — antes (main `82df466` + testes) 27 ✅ / 1 ❌ → depois 28 ✅ / 0 ❌; três testes
+  antigos passaram a contar só as publicadas (`Promocao::publicadas()`), porque agora a recusa deixa rascunho. Suíte 598: 596 ✅ e as 2
+  falhas antigas. Navegador, ambiente descartável `pc-app`: `scripts/validar-promocao-recusada-04dez.browser.mjs` **11 ✅ / 0 ❌**
+  (promoção B recusada por a peça estar na A → abre o rascunho com a peça, R$ 40 e cartão "Não muda"; aviso segue na tela após 8 s;
+  encerrada a A, o mesmo rascunho salva e vira a promoção).
+- **Subida:** 1 arquivo (`app/Http/Controllers/App/PromocaoController.php`), sem migration e sem tela. Rollback: o arquivo de antes + USR2.

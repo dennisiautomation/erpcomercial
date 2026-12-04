@@ -154,47 +154,7 @@ class PromocaoController extends Controller
             }
         }
 
-        $empresaId = (int) session('empresa_id');
-        $lojas = $this->lojasDoUsuario()->pluck('id');
-        $ids = collect($dados['itens'] ?? [])->pluck('produto_id')->map(fn ($i) => (int) $i)->unique();
-        $daEmpresa = Produto::where('empresa_id', $empresaId)->whereIn('id', $ids)->pluck('id')->flip();
-
-        $estado = [
-            'nome' => trim((string) ($dados['nome'] ?? '')),
-            'data_inicio' => $dados['data_inicio'] ?? null,
-            'data_fim' => $dados['data_fim'] ?? null,
-            'unidades' => collect($dados['unidades'] ?? [])->map(fn ($u) => (int) $u)->intersect($lojas)->values()->all(),
-            'itens' => collect($dados['itens'] ?? [])
-                ->filter(fn ($i) => $daEmpresa->has((int) $i['produto_id']))
-                ->unique('produto_id')
-                ->map(fn ($i) => [
-                    'produto_id' => (int) $i['produto_id'],
-                    'tipo' => $i['tipo'] ?? 'percentual',
-                    'valor' => isset($i['valor']) && $i['valor'] !== '' ? (float) $i['valor'] : null,
-                    'cartao_tipo' => $i['cartao_tipo'] ?? null,
-                    'cartao_valor' => isset($i['cartao_valor']) && $i['cartao_valor'] !== '' ? (float) $i['cartao_valor'] : null,
-                ])->values()->all(),
-        ];
-
-        $atributos = [
-            'nome' => $estado['nome'] !== '' ? $estado['nome'] : 'Rascunho sem nome',
-            'data_inicio' => $estado['data_inicio'],
-            'data_fim' => $estado['data_fim'],
-            'rascunho' => $estado,
-            'atualizada_por' => auth()->id(),
-        ];
-
-        if ($promocao) {
-            $promocao->update($atributos);
-        } else {
-            $origem = ! empty($dados['origem_id']) ? Promocao::whereKey((int) $dados['origem_id'])->value('id') : null;
-            $promocao = Promocao::create($atributos + [
-                'empresa_id' => $empresaId,
-                'situacao' => Promocao::RASCUNHO,
-                'origem_id' => $origem,
-                'criada_por' => auth()->id(),
-            ]);
-        }
+        [$promocao, $estado] = $this->gravarRascunho($dados, $promocao);
         $promocao->refresh();
 
         return response()->json([
@@ -266,7 +226,125 @@ class PromocaoController extends Controller
         ];
     }
 
+    /**
+     * "Salvar promoção". Se o servidor recusa (produto já em outra promoção, preço que não é menor, data…), o que
+     * a pessoa montou é GUARDADO COMO RASCUNHO antes de voltar com o aviso (04/12/2026: uma promoção de 40 minutos
+     * da STILO foi recusada e se perdeu quando a pessoa saiu da tela). Mudança de promoção agendada não vira rascunho.
+     */
     public function store(Request $request, PromocaoService $promocoes, TabelaPrecoService $tabela)
+    {
+        try {
+            return $this->publicar($request, $promocoes, $tabela);
+        } catch (ValidationException $e) {
+            $rascunho = $this->guardarRecusada($request);
+            if (! $rascunho) {
+                throw $e;
+            }
+
+            // O aviso vai junto dos erros (a caixa de erro não some sozinha; a amarela some em 7 s)
+            return redirect()->route('app.promocoes.editar', $rascunho)->withErrors([
+                'rascunho_guardado' => 'A promoção ainda NÃO está valendo. O que você montou ('
+                    . count($rascunho->rascunho['itens'] ?? []) . ' produto(s)) ficou guardado como rascunho: corrija o que está apontado aqui e salve de novo, agora ou depois.',
+            ] + $e->errors());
+        }
+    }
+
+    /** Guarda como rascunho o que veio num "Salvar promoção" recusado. Null = não dava para guardar (segue o erro de sempre). */
+    private function guardarRecusada(Request $request): ?Promocao
+    {
+        try {
+            $itens = collect(is_array($request->input('itens')) ? $request->input('itens') : [])
+                ->filter(fn ($i) => is_array($i) && is_numeric($i['produto_id'] ?? null))->take(5000)
+                ->map(fn ($i) => [
+                    'produto_id' => (int) $i['produto_id'],
+                    'tipo' => in_array($i['tipo'] ?? null, ['preco', 'percentual'], true) ? $i['tipo'] : 'percentual',
+                    'valor' => is_numeric($i['valor'] ?? null) ? (float) $i['valor'] : null,
+                    'cartao_tipo' => in_array($i['cartao_tipo'] ?? null, ['preco', 'percentual', 'normal'], true) ? $i['cartao_tipo'] : null,
+                    'cartao_valor' => is_numeric($i['cartao_valor'] ?? null) ? (float) $i['cartao_valor'] : null,
+                ])->values()->all();
+            $data = fn ($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && strtotime($v) ? $v : null;
+            $dados = [
+                'nome' => mb_substr(trim((string) (is_scalar($request->input('nome')) ? $request->input('nome') : '')), 0, 120),
+                'data_inicio' => $data($request->input('data_inicio')),
+                'data_fim' => $data($request->input('data_fim')),
+                'unidades' => collect(is_array($request->input('unidades')) ? $request->input('unidades') : [])->filter(fn ($u) => is_numeric($u))->all(),
+                'itens' => $itens,
+                'origem_id' => is_numeric($request->input('origem_id')) ? (int) $request->input('origem_id') : null,
+            ];
+            if (! $itens && $dados['nome'] === '') {
+                return null;
+            }
+
+            $promocao = null;
+            if (is_numeric($request->input('promocao_id'))) {
+                $promocao = Promocao::find((int) $request->input('promocao_id'));
+                // Agendada sendo mudada, rascunho que sumiu ou que outra pessoa salvou depois: não mexe
+                if (! $promocao || ! $promocao->eRascunho() || (string) $request->input('versao') !== $this->versao($promocao)) {
+                    return null;
+                }
+            }
+
+            return $this->gravarRascunho($dados, $promocao)[0];
+        } catch (\Throwable $t) {
+            report($t);
+
+            return null;
+        }
+    }
+
+    /**
+     * Grava o estado do assistente como rascunho (cria ou atualiza). Só entram lojas do usuário e produtos da empresa.
+     *
+     * @return array{0: Promocao, 1: array}
+     */
+    private function gravarRascunho(array $dados, ?Promocao $promocao): array
+    {
+        $empresaId = (int) session('empresa_id');
+        $lojas = $this->lojasDoUsuario()->pluck('id');
+        $ids = collect($dados['itens'] ?? [])->pluck('produto_id')->map(fn ($i) => (int) $i)->unique();
+        $daEmpresa = Produto::where('empresa_id', $empresaId)->whereIn('id', $ids)->pluck('id')->flip();
+
+        $estado = [
+            'nome' => trim((string) ($dados['nome'] ?? '')),
+            'data_inicio' => $dados['data_inicio'] ?? null,
+            'data_fim' => $dados['data_fim'] ?? null,
+            'unidades' => collect($dados['unidades'] ?? [])->map(fn ($u) => (int) $u)->intersect($lojas)->values()->all(),
+            'itens' => collect($dados['itens'] ?? [])
+                ->filter(fn ($i) => $daEmpresa->has((int) $i['produto_id']))
+                ->unique('produto_id')
+                ->map(fn ($i) => [
+                    'produto_id' => (int) $i['produto_id'],
+                    'tipo' => $i['tipo'] ?? 'percentual',
+                    'valor' => isset($i['valor']) && $i['valor'] !== '' ? (float) $i['valor'] : null,
+                    'cartao_tipo' => $i['cartao_tipo'] ?? null,
+                    'cartao_valor' => isset($i['cartao_valor']) && $i['cartao_valor'] !== '' ? (float) $i['cartao_valor'] : null,
+                ])->values()->all(),
+        ];
+
+        $atributos = [
+            'nome' => $estado['nome'] !== '' ? $estado['nome'] : 'Rascunho sem nome',
+            'data_inicio' => $estado['data_inicio'],
+            'data_fim' => $estado['data_fim'],
+            'rascunho' => $estado,
+            'atualizada_por' => auth()->id(),
+        ];
+
+        if ($promocao) {
+            $promocao->update($atributos);
+        } else {
+            $origem = ! empty($dados['origem_id']) ? Promocao::whereKey((int) $dados['origem_id'])->value('id') : null;
+            $promocao = Promocao::create($atributos + [
+                'empresa_id' => $empresaId,
+                'situacao' => Promocao::RASCUNHO,
+                'origem_id' => $origem,
+                'criada_por' => auth()->id(),
+            ]);
+        }
+
+        return [$promocao, $estado];
+    }
+
+    private function publicar(Request $request, PromocaoService $promocoes, TabelaPrecoService $tabela)
     {
         $empresaId = (int) session('empresa_id');
         $lojasPermitidas = $this->lojasDoUsuario()->pluck('id')->all();
