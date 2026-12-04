@@ -11972,4 +11972,16 @@ tabela; o defeito era a conta: nas lojas "preço cadastrado = cartão" da STILO 
   falhas antigas. Navegador, ambiente descartável `pc-app`: `scripts/validar-promocao-recusada-04dez.browser.mjs` **11 ✅ / 0 ❌**
   (promoção B recusada por a peça estar na A → abre o rascunho com a peça, R$ 40 e cartão "Não muda"; aviso segue na tela após 8 s;
   encerrada a A, o mesmo rascunho salva e vira a promoção).
-- **Subida:** 1 arquivo (`app/Http/Controllers/App/PromocaoController.php`), sem migration e sem tela. Rollback: o arquivo de antes + USR2.
+- **Subida 04/12 10:57 BRT (ordem do Dennis):** 1 arquivo (`app/Http/Controllers/App/PromocaoController.php`), sem migration e sem
+  tela. Controlador do container = `main` (md5) → de antes em `~/erp-backups/pre-promocao-rascunho-recusada-20261204/arquivos/` →
+  `git archive d1eec81` → `chown www-data` → `php -l` → md5 = commit → USR2. Lista, tela de nova promoção e a #21 abrem (como o Pedro,
+  só leitura); nenhum erro novo. O caminho da recusa não foi exercitado em produção por mim (gravaria rascunho de teste na loja).
+  **`main` = GitHub = produção `d1eec81`.** Rollback: o arquivo de antes + USR2.
+- **Primeiro caso real, 2 minutos depois (STILO VINTE, empresa 3):** a loja duplicou a #21 "Ressaca Black" (108 peças, vigente 04–05/12),
+  acrescentou 53 peças e salvou às 10:59 BRT → recusado (as 108 já estavam na #21 nos mesmos dias) → caiu no rascunho **#22** com as
+  161 peças guardadas. Às 11:03 a própria loja encerrou a #21 e salvou o rascunho: a #22 está vigente com 161 peças, sem refazer a lista.
+- **Para quem atende chamado:** "montei a promoção e sumiu" depois de 04/12 10:57 → procurar na lista de promoções um **Rascunho** com o
+  nome dela. Duplicar uma promoção que ainda está valendo e salvar nos mesmos dias é sempre recusado (mesma peça em duas promoções):
+  ou encerra a antiga e salva o rascunho, ou tira do rascunho as peças repetidas.
+- **Daqui do servidor**, `curl https://erp.ia365.com.br/login` não responde (000, sem rota de volta para o próprio endereço público);
+  conferir com `--resolve erp.ia365.com.br:443:127.0.0.1` ou em `http://127.0.0.1:8091/login`. Não é queda.
