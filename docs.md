@@ -11891,10 +11891,20 @@ Suíte inteira: **596 testes, 594 ✅ e só as 2 falhas antigas** (`LoginTest::t
 `PdvTest::test_caixa_fechamento_calculates_correctly`). `php -l` nos PHP e na migration; as 2 telas compiladas pelo Blade + `php -l`
 (0 erro); JavaScript do assistente com `node --check`. **Não testado:** clique no navegador.
 
-**Para subir (com migration):** `docker tag` da imagem no ar; guardar os 5 arquivos do container e as linhas de `promocao_itens` da
+**Roteiro da subida (com migration):** guardar os 5 arquivos do container e as linhas de `promocao_itens` da
 promoção 17; `git archive` de `app/Models/PromocaoItem.php`, `app/Http/Controllers/App/PromocaoController.php`,
 `resources/views/app/promocoes/{create,show}.blade.php` e a migration → `chown www-data` → `php -l` → `migrate --force` →
 `view:cache` como `www-data` + `php -l` nas compiladas → `kill -USR2 32`.
 **Rollback:** `migrate:rollback --step=1` (volta itens `normal` para "Regra da loja") + os arquivos de antes + `view:cache` + USR2.
-**Ressaca Black (#17, STILO, 04–05/12, em andamento: a tela não edita):** com ordem do Dennis, o item do Biquini (produto 47) vai
-para `cartao_tipo = 'normal'` direto no banco depois da subida.
+**Ressaca Black (#17):** o Pedro **encerrou a promoção às 07:37 BRT de 04/12** (`encerrada_em`; encerrar hoje tira hoje), antes da
+subida: ela não vale mais, então o item **não** foi mexido. Para refazer: Duplicar → no cartão escolher "Sem desconto".
+
+**✅ EM PRODUÇÃO 04/12/2026 07:41 BRT** (ordem do Dennis "Sim, fazer assim"). Os 4 arquivos do container conferidos por md5 = `main`
+(`87dff31`); backup em `~/erp-backups/pre-promocao-sem-desconto-20261204/`: `arquivos/` (os 4 de antes), `lista.txt`, `promocoes.sql.gz`
+(dump de `promocoes`, `promocao_itens`, `promocao_unidade`) e a foto `erp-com-app:pre-promocao-sem-desconto-20261204`. `git archive 7d281f0`
+dos 5 arquivos → md5 → `chown www-data` → `php -l` → `migrate --force` (enum com `normal`) → `view:cache` como `www-data` → `php -l` em
+todas as telas compiladas (0 erro) → `kill -USR2 32`.
+**Conferido em produção (só leitura):** preços das 64 linhas das promoções #14, #15 (DONA DOURO) e #17 **iguais antes e depois**
+(`precos-antes.txt` × `precos-depois.txt`); como o Pedro (user 14, loja 9): `/app/promocoes/nova` 200 com a opção "Sem desconto" e o
+botão "Cartão sem desconto em todos", duplicar a #17 traz o Biquini, detalhe e lista 200; `/login` 200; nenhum erro novo no log.
+**Rollback:** `migrate:rollback --step=1` + `arquivos/` de volta (`docker cp`, dono `www-data`) + `view:cache` + USR2 (ou a foto).
