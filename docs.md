@@ -11985,3 +11985,15 @@ tabela; o defeito era a conta: nas lojas "preço cadastrado = cartão" da STILO 
   ou encerra a antiga e salva o rascunho, ou tira do rascunho as peças repetidas.
 - **Daqui do servidor**, `curl https://erp.ia365.com.br/login` não responde (000, sem rota de volta para o próprio endereço público);
   conferir com `--resolve erp.ia365.com.br:443:127.0.0.1` ou em `http://127.0.0.1:8091/login`. Não é queda.
+
+## Valores em R$ no relatório "Entradas e saídas do estoque" (04/12/2026)
+
+**Branch `relatorio-estoque-valores-04dez`, EM PRODUÇÃO 04/12/2026 17:37 BRT** (docker cp dos 2 arquivos + USR2; sem rebuild, sem migration).
+Pedido: o relatório (`/app/relatorios/movimentacoes-estoque`, `RelatorioController::movimentacoesEstoque`) só somava quantidades.
+
+- Cartões, Por tipo, Por loja, resumo por produto, movimento a movimento, planilhas e PDF ganharam valor entrou/saiu (R$).
+- **Valor da linha = `estoque_movimentacoes.custo_unitario`** — apesar do nome, é o preço praticado em venda/devolução/troca/OS/pedido e o custo em nota de entrada, transferência e ajuste do Estoque por Loja (`preco_custo` do produto).
+- **Sem valor gravado (0)** — típico do ajuste manual de produto sem preço de custo — estima pelo `produtos.preco_venda` e a tela marca com `*` (+ nota de rodapé; coluna "Valor estimado" na planilha). Decisão do Dennis 04/12.
+- O valor de venda não abate desconto dado no total da venda (vendas.desconto_valor).
+- Conferido com MISS MERLINDA, loja 26, nov/2026: R$ 599.924,00 entrou / R$ 90.809,00 saiu (quantidades iguais às de antes). O ajuste de 10/11 da "taxa de entrega" (608 → 500.000 un.) infla as entradas — decisão da loja, não mexer.
+- **Rollback:** `/home/ubuntu/erp-backups/rel-estoque-valores-20261204/` (os 2 arquivos de antes) → docker cp + chown www-data + USR2.
