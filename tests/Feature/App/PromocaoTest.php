@@ -363,6 +363,77 @@ class PromocaoTest extends TestCase
             ->assertOk()->assertSee('R$ 95,00')->assertSee('regra da loja');
     }
 
+    /**
+     * Caso do Pedro (STILO, 04/12/2026): loja "preço cadastrado = cartão" com 0% de desconto e 0% de acréscimo;
+     * Biquini R$ 50 com cartão próprio R$ 55. Na promoção R$ 40 o Dennis quer o cartão em R$ 55: opção
+     * "Sem desconto" (cartao_tipo = 'normal'). "Regra da loja" continua como era (cartão = R$ 40 nesta loja).
+     */
+    public function test_cartao_sem_desconto_fica_no_preco_normal_do_produto(): void
+    {
+        ConfiguracaoLoja::create(['empresa_id' => $this->empresa->id, 'unidade_id' => $this->loja2->id,
+            'preco_base' => 'cartao', 'desconto_avista_percentual' => 0, 'percentual_debito' => 0, 'percentual_credito' => 0]);
+        $biquini = $this->createProduto($this->empresa, ['descricao' => 'Biquini Beach Gloss', 'preco_venda' => 50]);
+        foreach (['debito', 'credito'] as $m) {
+            ProdutoPreco::create(['empresa_id' => $this->empresa->id, 'produto_id' => $biquini->id, 'modalidade' => $m, 'valor' => 55]);
+        }
+        $promo = $this->promocao([[$biquini, 'preco', 40]], [$this->loja2]);
+        $item = $promo->itens()->first();
+
+        // Regra da loja: como sempre foi (0% nesta loja → cartão = à vista da promoção)
+        $p = $this->precos($biquini, $this->loja2);
+        $this->assertSame([40.0, 40.0, 40.0], [$p['dinheiro_pix'], $p['debito'], $p['credito']]);
+
+        // Sem desconto: à vista R$ 40, cartão R$ 55
+        $item->fresh()->update(['cartao_tipo' => 'normal', 'cartao_valor' => null]);
+        $p = $this->precos($biquini, $this->loja2);
+        $this->assertSame([40.0, 55.0, 55.0], [$p['dinheiro_pix'], $p['debito'], $p['credito']]);
+
+        // Produto sem cartão próprio na loja da regra de sempre (+5%/+10%): sem desconto = débito 52,50 e crédito 55
+        $this->promocao([[$this->outro, 'preco', 40]], [$this->unidade], nome: 'Outra');
+        $this->outro->refresh();
+        Promocao::withoutGlobalScopes()->where('nome', 'Outra')->first()->itens()->update(['cartao_tipo' => 'normal']);
+        $p = $this->precos($this->outro, $this->unidade);
+        $this->assertSame([40.0, 52.5, 55.0], [$p['dinheiro_pix'], $p['debito'], $p['credito']]);
+
+        // Detalhe mostra R$ 55,00 e "(sem desconto)"
+        Carbon::setTestNow('2026-11-12 10:00:00');
+        $this->actingAsUser($this->dono, $this->loja2)->get(route('app.promocoes.show', $promo))
+            ->assertOk()->assertSee('R$ 55,00')->assertSee('(sem desconto)');
+    }
+
+    public function test_assistente_grava_sem_desconto_rascunho_e_duplicar(): void
+    {
+        $u = $this->actingAsUser($this->dono, $this->unidade);
+
+        // Sem desconto não pede valor; o que vier no valor é ignorado
+        $u->post(route('app.promocoes.store'), $this->payload(['itens' => [
+            ['produto_id' => $this->produto->id, 'tipo' => 'percentual', 'valor' => 20, 'cartao_tipo' => 'normal', 'cartao_valor' => ''],
+            ['produto_id' => $this->outro->id, 'tipo' => 'preco', 'valor' => 39.9, 'cartao_tipo' => 'normal', 'cartao_valor' => 10],
+        ]]))->assertSessionHasNoErrors();
+
+        $p = Promocao::withoutGlobalScopes()->with('itens')->sole();
+        $this->assertSame(['normal', 'normal'], $p->itens->pluck('cartao_tipo')->all());
+        $this->assertSame([null, null], $p->itens->pluck('cartao_valor')->all());
+
+        // Na promoção: à vista 80, cartão no normal da loja (débito 105, crédito 110)
+        Carbon::setTestNow('2026-11-12 10:00:00');
+        $precos = $this->precos($this->produto, $this->unidade);
+        $this->assertSame([80.0, 105.0, 110.0], [$precos['dinheiro_pix'], $precos['debito'], $precos['credito']]);
+
+        // Duplicar traz o "Sem desconto"; tela nova tem a opção e o botão para todos
+        $this->actingAsUser($this->dono, $this->unidade)->get(route('app.promocoes.create', ['duplicar' => $p->id]))
+            ->assertOk()->assertSee('"cartao_tipo":"normal","cartao_valor":""', false)
+            ->assertSee('Cartão sem desconto em todos')->assertSee('Sem desconto');
+
+        // Rascunho aceita o "Sem desconto"
+        $this->actingAsUser($this->dono, $this->unidade)->postJson(route('app.promocoes.rascunho'), [
+            'nome' => 'Rascunho', 'unidades' => [$this->unidade->id],
+            'itens' => [['produto_id' => $this->produto->id, 'tipo' => 'preco', 'valor' => 70, 'cartao_tipo' => 'normal', 'cartao_valor' => '']],
+        ])->assertOk();
+        $r = Promocao::withoutGlobalScopes()->where('situacao', 'rascunho')->sole();
+        $this->assertSame('normal', $r->rascunho['itens'][0]['cartao_tipo']);
+    }
+
     public function test_todos_os_produtos_sem_buscar_e_sem_os_de_preco_zero(): void
     {
         $brinde = $this->createProduto($this->empresa, ['descricao' => 'Brinde Esmalte', 'preco_venda' => 0]);

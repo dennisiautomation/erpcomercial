@@ -182,7 +182,8 @@
                     </div>
                 </div>
                 <button type="button" class="btn btn-sm btn-erp btn-erp-outline" id="promo-cartao-regra">Cartão pela regra da loja em todos</button>
-                <div class="form-text w-100">Em cada produto: o preço à vista (R$ ou %) e o do cartão (R$, % sobre o preço normal do cartão, ou a regra da loja — o acréscimo do cartão sobre o à vista da promoção).</div>
+                <button type="button" class="btn btn-sm btn-erp btn-erp-outline" id="promo-cartao-normal">Cartão sem desconto em todos</button>
+                <div class="form-text w-100">Em cada produto: o preço à vista (R$ ou %) e o do cartão (R$, % sobre o preço normal do cartão, a regra da loja — o acréscimo do cartão sobre o à vista da promoção — ou sem desconto: o cartão fica no preço normal).</div>
             </div>
             <div class="table-responsive promo-precos">
                 <table class="erp-table">
@@ -251,9 +252,10 @@
         return Math.round(v * 100) / 100;
     }
 
-    // Cartão: null = regra da loja (não dá para saber aqui: cada loja tem a sua)
+    // Cartão: null = regra da loja (não dá para saber aqui: cada loja tem a sua); 'normal' = sem desconto
     function cartaoFinal(i) {
         if (!i.cartao_tipo) return null;
+        if (i.cartao_tipo === 'normal') return i.preco_cartao_referencia;
         const v = Number(i.cartao_valor);
         if (!(v > 0)) return undefined;
         if (i.cartao_tipo === 'percentual') return Math.round(i.preco_cartao_referencia * (1 - Math.min(v, 100) / 100) * 100) / 100;
@@ -278,7 +280,7 @@
                 const c = cartaoFinal(i);
                 if (c === undefined) p.push(i.descricao + ': falta o valor do cartão (ou escolha "Regra da loja").');
                 else if (c !== null && i.cartao_tipo === 'percentual' && Number(i.cartao_valor) >= 100) p.push(i.descricao + ': o desconto do cartão tem que ser menor que 100%.');
-                else if (c !== null && i.preco_cartao_referencia > 0 && c >= i.preco_cartao_referencia) p.push(i.descricao + ': o preço do cartão não é menor que o cartão normal.');
+                else if (c !== null && i.cartao_tipo !== 'normal' && i.preco_cartao_referencia > 0 && c >= i.preco_cartao_referencia) p.push(i.descricao + ': o preço do cartão não é menor que o cartão normal.');
             });
         }
         return p;
@@ -322,9 +324,10 @@
                 <td><select class="form-select form-select-sm" data-cartao-tipo="${k}">
                     <option value="" ${!i.cartao_tipo ? 'selected' : ''}>Regra da loja</option>
                     <option value="percentual" ${i.cartao_tipo === 'percentual' ? 'selected' : ''}>% desconto</option>
-                    <option value="preco" ${i.cartao_tipo === 'preco' ? 'selected' : ''}>R$</option></select></td>
+                    <option value="preco" ${i.cartao_tipo === 'preco' ? 'selected' : ''}>R$</option>
+                    <option value="normal" ${i.cartao_tipo === 'normal' ? 'selected' : ''}>Sem desconto</option></select></td>
                 <td><input type="number" class="form-control form-control-sm" data-cartao-valor="${k}" min="0.01" step="0.01" value="${i.cartao_valor === '' ? '' : i.cartao_valor}"
-                    placeholder="${i.cartao_tipo === 'percentual' ? '%' : (i.cartao_tipo ? 'R$' : '')}" ${i.cartao_tipo ? '' : 'disabled'}></td>
+                    placeholder="${i.cartao_tipo === 'percentual' ? '%' : (i.cartao_tipo === 'preco' ? 'R$' : '')}" ${i.cartao_tipo && i.cartao_tipo !== 'normal' ? '' : 'disabled'}></td>
                 <td class="text-end text-nowrap" data-cartao-final="${k}">${celFinal(cartaoFinal(i))}</td></tr>`;
         }).join('');
     }
@@ -338,7 +341,7 @@
             ${estado.itens.map(i => `<tr><td>${esc(i.descricao)}</td><td class="text-end promo-de">${brl(i.preco_referencia)}</td>
                 <td class="text-end"><strong>${brl(precoFinal(i))}</strong>${i.tipo === 'percentual' ? ' <span class="text-muted small">(' + Number(i.valor).toLocaleString('pt-BR') + '%)</span>' : ''}</td>
                 <td class="text-end promo-de">${brl(i.preco_cartao_referencia)}</td>
-                <td class="text-end">${celFinal(cartaoFinal(i))}${i.cartao_tipo === 'percentual' ? ' <span class="text-muted small">(' + Number(i.cartao_valor).toLocaleString('pt-BR') + '%)</span>' : ''}</td></tr>`).join('')}
+                <td class="text-end">${celFinal(cartaoFinal(i))}${i.cartao_tipo === 'percentual' ? ' <span class="text-muted small">(' + Number(i.cartao_valor).toLocaleString('pt-BR') + '%)</span>' : ''}${i.cartao_tipo === 'normal' ? ' <span class="text-muted small">(sem desconto)</span>' : ''}</td></tr>`).join('')}
             </tbody></table></div>
             <div class="form-text mt-2">"Regra da loja" no cartão: cada loja soma o acréscimo dela sobre o à vista da promoção. Um produto não pode estar em duas promoções na mesma loja no mesmo dia: se estiver, o sistema avisa ao salvar.</div>`;
     }
@@ -523,6 +526,10 @@
         estado.itens.forEach(i => { i.cartao_tipo = ''; i.cartao_valor = ''; });
         renderPrecos();
     });
+    $('#promo-cartao-normal').addEventListener('click', () => {
+        estado.itens.forEach(i => { i.cartao_tipo = 'normal'; i.cartao_valor = ''; });
+        renderPrecos();
+    });
 
     // Números dos passos: navegação livre (05/11/2026 — com o rascunho dá para montar os produtos antes das
     // datas). O "Avançar" confere o passo atual e o "Salvar promoção" confere tudo.
@@ -562,7 +569,7 @@
     // ---- Salvar rascunho (05/11/2026): guarda no sistema; outro atendente pode continuar ----
     let alterado = false;
     document.getElementById('promo-form').addEventListener('input', () => { alterado = true; });
-    document.getElementById('promo-form').addEventListener('click', e => { if (e.target.closest('[data-add],[data-tirar],#promo-add-catalogo,#promo-add-todos,#promo-usar-ultima,#promo-aplicar-pct,#promo-aplicar-pct-cartao,#promo-cartao-regra,#promo-todas-lojas,#promo-limpar')) alterado = true; });
+    document.getElementById('promo-form').addEventListener('click', e => { if (e.target.closest('[data-add],[data-tirar],#promo-add-catalogo,#promo-add-todos,#promo-usar-ultima,#promo-aplicar-pct,#promo-aplicar-pct-cartao,#promo-cartao-regra,#promo-cartao-normal,#promo-todas-lojas,#promo-limpar')) alterado = true; });
     $('#promo-salvar-rascunho')?.addEventListener('click', async e => {
         const btn = e.currentTarget;
         btn.disabled = true;

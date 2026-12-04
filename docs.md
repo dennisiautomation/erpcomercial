@@ -11852,3 +11852,49 @@ entrada é o `LojaOnlineMiddleware`.**
   **Rollback:** os 2 de `arquivos/` de volta + `view:cache` + USR2 (o `marca.svg` pode ficar; ninguém o usa).
   **Git:** levado à `main` por avanço rápido e enviado ao GitHub em 03/12/2026 (ordem do Dennis: "Sim, main e GitHub") →
   `main` = GitHub = produção.
+
+
+---
+
+## Promoção: cartão "Sem desconto" (04/12/2026, Pedro da STILO VINTE) — branch `promocao-cartao-fixo-04dez`
+
+**Caso (print do Pedro, 04/12, promoção "Ressaca Black", 01 Matriz JS):** Biquini Beach Gloss R$ 50 à vista / R$ 55 no cartão;
+promoção R$ 40 com o cartão em "Regra da loja" → o cartão também saía R$ 40. Ele esperava o cartão em R$ 55.
+
+**Causa (medido em produção, só leitura):** as lojas 9, 10, 13–16 da STILO estão em "preço cadastrado = cartão" com
+`desconto_avista_percentual = 0` e `percentual_debito/credito = 0`. A diferença de 10% está gravada em CADA produto
+(`produto_precos` débito/crédito: 655 dos 730 ativos). A "Regra da loja" da promoção usa a conta da LOJA
+(promo ÷ (1 − 0%) = promo) e ignora o cartão próprio do produto. Não era defeito da conta: a regra não servia para esse caso.
+
+**Por que NÃO mudou a "Regra da loja":** a DONA DOURO (empresa 5, loja 12) tem 2 promoções no ar até 31/12 ("Black 29,90" #14 e
+"Black 49,90" #15) com o cartão em "Regra da loja"; 26 peças delas têm cartão próprio. Hoje o cartão delas sai pelo preço da
+promoção; trocar a regra levaria o cartão de volta ao cheio no meio da promoção (brinco de R$ 29,90 para R$ 149,90).
+
+**Decisão do Dennis (04/12): opção nova "Sem desconto" no cartão** — a promoção baixa só o à vista e o cartão fica no preço normal
+(débito e crédito normais do produto nesta loja). "Regra da loja", "R$" e "%" não mudam.
+
+- Migration `2026_12_04_090000_add_normal_to_promocao_itens_cartao_tipo`: `promocao_itens.cartao_tipo` ganha `'normal'`
+  (`cartao_valor` fica nulo). O `down` passa os itens `normal` para "Regra da loja" antes de tirar o valor do enum.
+- `PromocaoItem::cartaoSemDesconto()`; `temCartao()` = true para `normal`; `precoCartaoPromocional($normal)` devolve o próprio
+  normal. `TabelaPrecoService::precosDoProduto` não mudou: passa pelo ramo "cartão definido na promoção".
+- `PromocaoController`: `cartao_tipo` aceita `normal` (salvar e rascunho); valor do cartão só é obrigatório para `preco`/`percentual`;
+  `normal` grava `cartao_valor` nulo; duplicar/editar trazem a opção.
+- Assistente (`promocoes/create`): opção "Sem desconto" no "Como" do cartão (valor desligado, "Fica por" = cartão normal), botão
+  **"Cartão sem desconto em todos"**, revisão com "(sem desconto)". Detalhe (`promocoes/show`): R$ do cartão normal + "(sem desconto)".
+- Agente do WhatsApp e PDV leem `precosDoProduto`: com "Sem desconto" o cartão vem no preço normal sem mexer neles.
+
+**Validação** (`scripts/validar-promocao-cartao-04dez.sh`, MySQL e pgvector descartáveis `erp-teste-promo-*`, roda `PromocaoTest`):
+**antes (`main` 87dff31 + o teste) 24 ✅ / 2 ❌ → depois 26 ✅ / 0 ❌.** Testes novos: caso do Pedro (Regra da loja = R$ 40 como era;
+Sem desconto = R$ 40 / R$ 55 / R$ 55), produto sem cartão próprio em loja +5%/+10% (sem desconto = débito 52,50 / crédito 55),
+tela de detalhe; assistente grava `normal` sem valor (e ignora valor mandado), duplicar traz, tela tem a opção e o botão, rascunho aceita.
+Suíte inteira: **596 testes, 594 ✅ e só as 2 falhas antigas** (`LoginTest::test_oito_senhas_erradas_travam_o_email`,
+`PdvTest::test_caixa_fechamento_calculates_correctly`). `php -l` nos PHP e na migration; as 2 telas compiladas pelo Blade + `php -l`
+(0 erro); JavaScript do assistente com `node --check`. **Não testado:** clique no navegador.
+
+**Para subir (com migration):** `docker tag` da imagem no ar; guardar os 5 arquivos do container e as linhas de `promocao_itens` da
+promoção 17; `git archive` de `app/Models/PromocaoItem.php`, `app/Http/Controllers/App/PromocaoController.php`,
+`resources/views/app/promocoes/{create,show}.blade.php` e a migration → `chown www-data` → `php -l` → `migrate --force` →
+`view:cache` como `www-data` + `php -l` nas compiladas → `kill -USR2 32`.
+**Rollback:** `migrate:rollback --step=1` (volta itens `normal` para "Regra da loja") + os arquivos de antes + `view:cache` + USR2.
+**Ressaca Black (#17, STILO, 04–05/12, em andamento: a tela não edita):** com ordem do Dennis, o item do Biquini (produto 47) vai
+para `cartao_tipo = 'normal'` direto no banco depois da subida.

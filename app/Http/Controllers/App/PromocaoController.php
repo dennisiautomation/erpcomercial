@@ -138,7 +138,7 @@ class PromocaoController extends Controller
             'itens.*.produto_id' => ['required', 'integer'],
             'itens.*.tipo' => ['nullable', 'in:preco,percentual'],
             'itens.*.valor' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
-            'itens.*.cartao_tipo' => ['nullable', 'in:preco,percentual'],
+            'itens.*.cartao_tipo' => ['nullable', 'in:preco,percentual,normal'],
             'itens.*.cartao_valor' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             'origem_id' => ['nullable', 'integer'],
         ]);
@@ -282,8 +282,9 @@ class PromocaoController extends Controller
             'itens.*.tipo' => ['required', 'in:preco,percentual'],
             'itens.*.valor' => ['required', 'numeric', 'gt:0', 'max:9999999'],
             // Cartão (05/11/2026): vazio = regra da loja (acréscimo sobre o à vista)
-            'itens.*.cartao_tipo' => ['nullable', 'in:preco,percentual'],
-            'itens.*.cartao_valor' => ['nullable', 'required_with:itens.*.cartao_tipo', 'numeric', 'gt:0', 'max:9999999'],
+            // 04/12/2026: 'normal' = "Sem desconto" (cartão no preço normal, sem valor)
+            'itens.*.cartao_tipo' => ['nullable', 'in:preco,percentual,normal'],
+            'itens.*.cartao_valor' => ['nullable', 'required_if:itens.*.cartao_tipo,preco,percentual', 'numeric', 'gt:0', 'max:9999999'],
             'origem_id' => ['nullable', 'integer'],
             // Continuando um rascunho ou mudando uma agendada (05/11/2026)
             'promocao_id' => ['nullable', 'integer'],
@@ -296,7 +297,7 @@ class PromocaoController extends Controller
             'itens.required' => 'Adicione pelo menos um produto.',
             'itens.*.produto_id.distinct' => 'Um produto apareceu duas vezes na lista.',
             'itens.*.valor.gt' => 'Todo produto precisa de preço ou % maior que zero.',
-            'itens.*.cartao_valor.required_with' => 'Informe o valor do cartão (ou deixe "Regra da loja").',
+            'itens.*.cartao_valor.required_if' => 'Informe o valor do cartão (ou escolha "Regra da loja" ou "Sem desconto").',
             'itens.*.cartao_valor.gt' => 'O valor do cartão tem que ser maior que zero.',
         ], [
             'data_inicio' => 'início', 'data_fim' => 'fim',
@@ -391,14 +392,15 @@ class PromocaoController extends Controller
             foreach ($dados['itens'] as $item) {
                 $produto = $produtos->get((int) $item['produto_id']);
                 $normais = $tabela->precosSemPromocao($produto, $config);
-                $temCartao = ! empty($item['cartao_tipo']) && (float) ($item['cartao_valor'] ?? 0) > 0;
+                $semDesconto = ($item['cartao_tipo'] ?? null) === 'normal';
+                $temCartao = $semDesconto || (! empty($item['cartao_tipo']) && (float) ($item['cartao_valor'] ?? 0) > 0);
                 $promocao->itens()->create([
                     'produto_id' => $produto->id,
                     'tipo' => $item['tipo'],
                     'valor' => round((float) $item['valor'], 2),
                     'preco_referencia' => $normais['dinheiro_pix'],
                     'cartao_tipo' => $temCartao ? $item['cartao_tipo'] : null,
-                    'cartao_valor' => $temCartao ? round((float) $item['cartao_valor'], 2) : null,
+                    'cartao_valor' => $temCartao && ! $semDesconto ? round((float) $item['cartao_valor'], 2) : null,
                     'preco_cartao_referencia' => $normais['credito'],
                 ]);
             }
@@ -529,7 +531,7 @@ class PromocaoController extends Controller
                 'tipo' => $i->tipo,
                 'valor' => (float) $i->valor,
                 'cartao_tipo' => $i->temCartao() ? $i->cartao_tipo : '',
-                'cartao_valor' => $i->temCartao() ? (float) $i->cartao_valor : '',
+                'cartao_valor' => $i->temCartao() && ! $i->cartaoSemDesconto() ? (float) $i->cartao_valor : '',
             ])->values()->all();
     }
 }

@@ -51,7 +51,7 @@
 <div class="erp-card">
     <div class="card-body p-0">
         <div class="px-3 pt-3 small text-muted">
-            Preços desta loja hoje. Cartão "regra da loja": cada loja soma o acréscimo do cartão sobre o à vista da promoção.
+            Preços desta loja hoje. Cartão "regra da loja": cada loja soma o acréscimo do cartão sobre o à vista da promoção. Cartão "sem desconto": fica no preço normal.
         </div>
         <div class="table-responsive">
             <table class="erp-table">
@@ -82,6 +82,7 @@
                                 @if($item->temCartao())
                                     <strong>{{ $brl($l['cartao_promocao']) }}</strong>
                                     @if($item->cartao_tipo === 'percentual')<span class="small text-muted">({{ number_format((float) $item->cartao_valor, 2, ',', '.') }}%)</span>@endif
+                                    @if($item->cartaoSemDesconto())<span class="small text-muted">(sem desconto)</span>@endif
                                 @else
                                     <span class="small text-muted">regra da loja</span>
                                 @endif

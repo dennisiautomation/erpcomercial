@@ -43,7 +43,13 @@ class PromocaoItem extends Model
     /** O lojista definiu o preço do cartão nesta promoção? (senão vale a regra da loja) */
     public function temCartao(): bool
     {
-        return $this->cartao_tipo !== null && (float) $this->cartao_valor > 0;
+        return $this->cartaoSemDesconto() || ($this->cartao_tipo !== null && (float) $this->cartao_valor > 0);
+    }
+
+    /** Cartão "Sem desconto" (04/12/2026): a promoção é só do à vista; o cartão fica no preço normal. */
+    public function cartaoSemDesconto(): bool
+    {
+        return $this->cartao_tipo === 'normal';
     }
 
     /** Preço promocional do cartão a partir do preço normal do cartão (débito ou crédito). */
@@ -51,6 +57,9 @@ class PromocaoItem extends Model
     {
         if (! $this->temCartao()) {
             return null;
+        }
+        if ($this->cartaoSemDesconto()) {
+            return round($precoCartaoNormal, 2);
         }
         if ($this->cartao_tipo === 'percentual') {
             $pct = max(0.0, min(100.0, (float) $this->cartao_valor));
