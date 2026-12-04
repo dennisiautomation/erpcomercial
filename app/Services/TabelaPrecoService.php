@@ -57,7 +57,8 @@ class TabelaPrecoService
      * sobre o normal — 05/11/2026), vale ele; senão o cartão leva a regra da loja por cima:
      * - regra de sempre ('avista'): débito/crédito = promo + % de acréscimo da loja;
      * - regra do cartão ('cartao'): cartão = promo ÷ (1 − desconto à vista), a mesma
-     *   relação que a loja usa sem promoção.
+     *   relação que a loja usa sem promoção; produto com à vista/cartão próprios (produto_precos)
+     *   nessa loja: o cartão fica no preço cadastrado (04/12/2026).
      * Preço fixo de cartão do produto (produto_precos) não vale durante a promoção.
      * Atacado não muda. A promoção nunca aumenta um preço.
      */
@@ -78,6 +79,12 @@ class TabelaPrecoService
             $credito = $item->precoCartaoPromocional($precos['credito']);
         } elseif ($avista >= $precos['dinheiro_pix']) {
             return $precos;
+        } elseif ($config->precoBaseCartao() && $this->produtoTemPrecoProprio($produto)) {
+            // Loja "preço cadastrado = cartão" e produto com à vista/cartão PRÓPRIOS (04/12/2026, STILO): a
+            // diferença entre os dois é do produto, não um % da loja — a promoção baixa só o à vista e o
+            // cartão segue no preço cadastrado.
+            $debito = $precos['debito'];
+            $credito = $precos['credito'];
         } elseif ($config->precoBaseCartao()) {
             $desconto = max(0.0, min(99.99, (float) $config->desconto_avista_percentual));
             $debito = $credito = round($avista / (1 - $desconto / 100), 2);
@@ -92,6 +99,16 @@ class TabelaPrecoService
             'credito'      => min($credito, $precos['credito']),
             'atacado'      => $precos['atacado'],
         ];
+    }
+
+    /** O produto tem preço próprio (produto_precos) no à vista ou no cartão? */
+    public function produtoTemPrecoProprio(Produto $produto): bool
+    {
+        $ov = $produto->relationLoaded('precos')
+            ? $produto->precos->pluck('valor', 'modalidade')
+            : $produto->precos()->pluck('valor', 'modalidade');
+
+        return $this->temCartaoFixo($ov) || isset($ov['dinheiro_pix']);
     }
 
     /** Item de promoção que vale hoje para o produto na loja da config (ou null). */

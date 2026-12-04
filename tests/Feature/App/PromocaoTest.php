@@ -379,9 +379,22 @@ class PromocaoTest extends TestCase
         $promo = $this->promocao([[$biquini, 'preco', 40]], [$this->loja2]);
         $item = $promo->itens()->first();
 
-        // Regra da loja: como sempre foi (0% nesta loja → cartão = à vista da promoção)
+        // Regra da loja em loja "preço cadastrado = cartão" com preço próprio no produto: o cartão fica no
+        // cadastrado (antes saía R$ 40, igual ao à vista — o que o Dennis viu no PDV)
         $p = $this->precos($biquini, $this->loja2);
-        $this->assertSame([40.0, 40.0, 40.0], [$p['dinheiro_pix'], $p['debito'], $p['credito']]);
+        $this->assertSame([40.0, 55.0, 55.0], [$p['dinheiro_pix'], $p['debito'], $p['credito']]);
+
+        // Mesma loja, produto no outro formato (cadastrado = cartão 66, PIX próprio 60): promo 30 → cartão 66
+        $ricca = $this->createProduto($this->empresa, ['descricao' => 'Biquini Estampado Ricca', 'preco_venda' => 66]);
+        ProdutoPreco::create(['empresa_id' => $this->empresa->id, 'produto_id' => $ricca->id, 'modalidade' => 'dinheiro_pix', 'valor' => 60]);
+        $this->promocao([[$ricca, 'preco', 30]], [$this->loja2], nome: 'Ricca');
+        $p = $this->precos($ricca, $this->loja2);
+        $this->assertSame([30.0, 66.0, 66.0], [$p['dinheiro_pix'], $p['debito'], $p['credito']]);
+
+        // Loja na regra de sempre (loja 1, +5%/+10%) com cartão próprio no produto: NÃO muda (DONA DOURO) — promo + % da loja
+        $this->promocao([[$biquini, 'preco', 40]], [$this->unidade], nome: 'Loja 1');
+        $p = $this->precos($biquini, $this->unidade);
+        $this->assertSame([40.0, 42.0, 44.0], [$p['dinheiro_pix'], $p['debito'], $p['credito']]);
 
         // Sem desconto: à vista R$ 40, cartão R$ 55
         $item->fresh()->update(['cartao_tipo' => 'normal', 'cartao_valor' => null]);

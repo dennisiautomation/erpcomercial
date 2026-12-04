@@ -194,7 +194,7 @@
                     <tbody id="promo-tabela-precos"></tbody>
                 </table>
             </div>
-            <div class="form-text">Preços normais desta loja. Cartão "Não muda": continua no preço normal. "Regra da loja": cada loja soma o acréscimo do cartão dela sobre o à vista da promoção (loja sem acréscimo = cartão igual ao à vista).</div>
+            <div class="form-text">Preços normais desta loja. Cartão "Não muda": continua no preço normal. "Regra da loja": cada loja soma o acréscimo do cartão dela sobre o à vista da promoção.</div>
         </div>
     </div>
 
@@ -343,7 +343,7 @@
                 <td class="text-end promo-de">${brl(i.preco_cartao_referencia)}</td>
                 <td class="text-end">${celFinal(cartaoFinal(i))}${i.cartao_tipo === 'percentual' ? ' <span class="text-muted small">(' + Number(i.cartao_valor).toLocaleString('pt-BR') + '%)</span>' : ''}${i.cartao_tipo === 'normal' ? ' <span class="text-muted small">(não muda)</span>' : ''}</td></tr>`).join('')}
             </tbody></table></div>
-            <div class="form-text mt-2">Cartão "não muda": continua no preço normal. "Regra da loja": cada loja soma o acréscimo dela sobre o à vista da promoção (loja sem acréscimo = cartão igual ao à vista). Um produto não pode estar em duas promoções na mesma loja no mesmo dia: se estiver, o sistema avisa ao salvar.</div>`;
+            <div class="form-text mt-2">Cartão "não muda": continua no preço normal. "Regra da loja": cada loja soma o acréscimo dela sobre o à vista da promoção. Um produto não pode estar em duas promoções na mesma loja no mesmo dia: se estiver, o sistema avisa ao salvar.</div>`;
     }
 
     function render() {
