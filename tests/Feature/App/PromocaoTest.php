@@ -398,7 +398,7 @@ class PromocaoTest extends TestCase
         // Detalhe mostra R$ 55,00 e "(sem desconto)"
         Carbon::setTestNow('2026-11-12 10:00:00');
         $this->actingAsUser($this->dono, $this->loja2)->get(route('app.promocoes.show', $promo))
-            ->assertOk()->assertSee('R$ 55,00')->assertSee('(sem desconto)');
+            ->assertOk()->assertSee('R$ 55,00')->assertSee('(não muda)');
     }
 
     public function test_assistente_grava_sem_desconto_rascunho_e_duplicar(): void
@@ -423,7 +423,9 @@ class PromocaoTest extends TestCase
         // Duplicar traz o "Sem desconto"; tela nova tem a opção e o botão para todos
         $this->actingAsUser($this->dono, $this->unidade)->get(route('app.promocoes.create', ['duplicar' => $p->id]))
             ->assertOk()->assertSee('"cartao_tipo":"normal","cartao_valor":""', false)
-            ->assertSee('Cartão sem desconto em todos')->assertSee('Sem desconto');
+            ->assertSee('Cartão não muda em todos')->assertSee('Não muda')
+            // produto novo entra com o cartão sem mudar (padrão do assistente)
+            ->assertSee("p.cartao_tipo === undefined ? 'normal'", false);
 
         // Rascunho aceita o "Sem desconto"
         $this->actingAsUser($this->dono, $this->unidade)->postJson(route('app.promocoes.rascunho'), [

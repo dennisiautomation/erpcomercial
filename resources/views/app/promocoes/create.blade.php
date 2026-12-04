@@ -181,9 +181,9 @@
                         <button type="button" class="btn btn-erp btn-erp-primary" id="promo-aplicar-pct-cartao">Aplicar</button>
                     </div>
                 </div>
+                <button type="button" class="btn btn-sm btn-erp btn-erp-outline" id="promo-cartao-normal">Cartão não muda em todos</button>
                 <button type="button" class="btn btn-sm btn-erp btn-erp-outline" id="promo-cartao-regra">Cartão pela regra da loja em todos</button>
-                <button type="button" class="btn btn-sm btn-erp btn-erp-outline" id="promo-cartao-normal">Cartão sem desconto em todos</button>
-                <div class="form-text w-100">Em cada produto: o preço à vista (R$ ou %) e o do cartão (R$, % sobre o preço normal do cartão, a regra da loja — o acréscimo do cartão sobre o à vista da promoção — ou sem desconto: o cartão fica no preço normal).</div>
+                <div class="form-text w-100">Em cada produto: o preço à vista (R$ ou %). O cartão <strong>não muda</strong> (fica no preço normal), a não ser que você escolha R$, % sobre o preço normal do cartão ou a regra da loja (o acréscimo do cartão da loja sobre o à vista da promoção).</div>
             </div>
             <div class="table-responsive promo-precos">
                 <table class="erp-table">
@@ -194,7 +194,7 @@
                     <tbody id="promo-tabela-precos"></tbody>
                 </table>
             </div>
-            <div class="form-text">Preços normais desta loja. "Regra da loja" no cartão: cada loja soma o acréscimo do cartão sobre o à vista da promoção.</div>
+            <div class="form-text">Preços normais desta loja. Cartão "Não muda": continua no preço normal. "Regra da loja": cada loja soma o acréscimo do cartão dela sobre o à vista da promoção (loja sem acréscimo = cartão igual ao à vista).</div>
         </div>
     </div>
 
@@ -322,10 +322,10 @@
                 <td class="text-end text-nowrap" data-final="${k}">${f === null ? '—' : '<strong>' + brl(f) + '</strong>'}</td>
                 <td class="text-end">${brl(i.preco_cartao_referencia)}</td>
                 <td><select class="form-select form-select-sm" data-cartao-tipo="${k}">
-                    <option value="" ${!i.cartao_tipo ? 'selected' : ''}>Regra da loja</option>
+                    <option value="normal" ${i.cartao_tipo === 'normal' ? 'selected' : ''}>Não muda</option>
                     <option value="percentual" ${i.cartao_tipo === 'percentual' ? 'selected' : ''}>% desconto</option>
                     <option value="preco" ${i.cartao_tipo === 'preco' ? 'selected' : ''}>R$</option>
-                    <option value="normal" ${i.cartao_tipo === 'normal' ? 'selected' : ''}>Sem desconto</option></select></td>
+                    <option value="" ${!i.cartao_tipo ? 'selected' : ''}>Regra da loja</option></select></td>
                 <td><input type="number" class="form-control form-control-sm" data-cartao-valor="${k}" min="0.01" step="0.01" value="${i.cartao_valor === '' ? '' : i.cartao_valor}"
                     placeholder="${i.cartao_tipo === 'percentual' ? '%' : (i.cartao_tipo === 'preco' ? 'R$' : '')}" ${i.cartao_tipo && i.cartao_tipo !== 'normal' ? '' : 'disabled'}></td>
                 <td class="text-end text-nowrap" data-cartao-final="${k}">${celFinal(cartaoFinal(i))}</td></tr>`;
@@ -341,9 +341,9 @@
             ${estado.itens.map(i => `<tr><td>${esc(i.descricao)}</td><td class="text-end promo-de">${brl(i.preco_referencia)}</td>
                 <td class="text-end"><strong>${brl(precoFinal(i))}</strong>${i.tipo === 'percentual' ? ' <span class="text-muted small">(' + Number(i.valor).toLocaleString('pt-BR') + '%)</span>' : ''}</td>
                 <td class="text-end promo-de">${brl(i.preco_cartao_referencia)}</td>
-                <td class="text-end">${celFinal(cartaoFinal(i))}${i.cartao_tipo === 'percentual' ? ' <span class="text-muted small">(' + Number(i.cartao_valor).toLocaleString('pt-BR') + '%)</span>' : ''}${i.cartao_tipo === 'normal' ? ' <span class="text-muted small">(sem desconto)</span>' : ''}</td></tr>`).join('')}
+                <td class="text-end">${celFinal(cartaoFinal(i))}${i.cartao_tipo === 'percentual' ? ' <span class="text-muted small">(' + Number(i.cartao_valor).toLocaleString('pt-BR') + '%)</span>' : ''}${i.cartao_tipo === 'normal' ? ' <span class="text-muted small">(não muda)</span>' : ''}</td></tr>`).join('')}
             </tbody></table></div>
-            <div class="form-text mt-2">"Regra da loja" no cartão: cada loja soma o acréscimo dela sobre o à vista da promoção. Um produto não pode estar em duas promoções na mesma loja no mesmo dia: se estiver, o sistema avisa ao salvar.</div>`;
+            <div class="form-text mt-2">Cartão "não muda": continua no preço normal. "Regra da loja": cada loja soma o acréscimo dela sobre o à vista da promoção (loja sem acréscimo = cartão igual ao à vista). Um produto não pode estar em duas promoções na mesma loja no mesmo dia: se estiver, o sistema avisa ao salvar.</div>`;
     }
 
     function render() {
@@ -376,7 +376,8 @@
                 produto_id: id, descricao: p.descricao, codigo: p.codigo || '', preco_referencia: Number(p.preco_referencia || 0),
                 tipo: p.tipo || 'percentual', valor: p.valor === undefined ? '' : Number(p.valor),
                 preco_cartao_referencia: Number(p.preco_cartao_referencia || p.preco_referencia || 0),
-                cartao_tipo: p.cartao_tipo || '', cartao_valor: p.cartao_valor === undefined || p.cartao_valor === '' ? '' : Number(p.cartao_valor),
+                // 04/12/2026 (Dennis): produto novo entra com o cartão SEM MUDAR; quem vem de outra promoção traz o que tinha
+                cartao_tipo: p.cartao_tipo === undefined ? 'normal' : (p.cartao_tipo || ''), cartao_valor: p.cartao_valor === undefined || p.cartao_valor === '' ? '' : Number(p.cartao_valor),
             });
             novos++;
         });
