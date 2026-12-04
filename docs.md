@@ -11908,3 +11908,27 @@ todas as telas compiladas (0 erro) → `kill -USR2 32`.
 (`precos-antes.txt` × `precos-depois.txt`); como o Pedro (user 14, loja 9): `/app/promocoes/nova` 200 com a opção "Sem desconto" e o
 botão "Cartão sem desconto em todos", duplicar a #17 traz o Biquini, detalhe e lista 200; `/login` 200; nenhum erro novo no log.
 **Rollback:** `migrate:rollback --step=1` + `arquivos/` de volta (`docker cp`, dono `www-data`) + `view:cache` + USR2 (ou a foto).
+
+### Padrão do assistente: produto novo entra com o cartão "Não muda" (04/12/2026) — EM PRODUÇÃO 04/12 07:53 BRT
+**O que o Dennis viu (04/12, testando como o Pedro):** criou "Testr" e "Teste Dennis" pondo só o preço à vista; o cartão ficou em
+"Regra da loja" (o que vinha marcado) e o PDV cobrou no Crédito o mesmo preço do à vista (Biquini Estampado Ricca R$ 30).
+"Eu coloco o valor em dinheiro. O valor em cartão não deveria mudar."
+
+- **Regra de tela:** produto que entra pela busca ou por "Adicionar todos" nasce com `cartao_tipo = 'normal'` (rótulo **"Não muda"**,
+  antes "Sem desconto"); o seletor do cartão passou a ter a ordem Não muda / % desconto / R$ / Regra da loja; o botão virou
+  **"Cartão não muda em todos"**. Lista trazida de outra promoção (duplicar, "usar a lista da última", rascunho, editar) mantém o que
+  a promoção tinha — a DONA DOURO continua com "Regra da loja" nas dela. O servidor não mudou: item sem `cartao_tipo` segue = regra da loja.
+- Só `promocoes/create.blade.php` e `promocoes/show.blade.php` (textos "(não muda)").
+- **Validação:** `PromocaoTest` 26 ✅ / 0 ❌; navegador em ambiente descartável (`pc-app` na rede `sv-net`, cópia do banco de 02/12,
+  já apagado): `scripts/validar-promocao-cartao-04dez.browser.mjs` **9 ✅ / 0 ❌** — produto novo entra em "Não muda", "Fica por" =
+  cartão normal, digitar o à vista não mexe no cartão, os dois botões, revisão e detalhe com "R$ 55,00 (não muda)", salvar, nenhum
+  erro de JavaScript; preço cobrado depois de salvar: à vista 40 / débito 55 / crédito 55.
+- **Subida 07:53 BRT:** as 2 telas do container = `main` (md5); as de antes e o dump das 3 tabelas de promoção em
+  `~/erp-backups/pre-promocao-cartao-nao-muda-20261204/`; `git archive c2f1d46` → md5 → `chown www-data` → `view:cache` → `php -l` nas
+  compiladas (0 erro) → `kill -USR2 32`. Rollback: as 2 telas de `arquivos/` de volta + `view:cache` + USR2.
+- **Promoções de teste da STILO acertadas no banco** (pedido do Dennis ao mostrar o PDV cobrando R$ 30 no crédito): itens 4350 (#18
+  "Testr") e 4351/4352 (#19 "Teste Dennis") de `cartao_tipo` nulo → `normal`. Conferido pelo que o PDV recebe
+  (`/app/pdv/produto/000557` como o Pedro, loja 9): Ricca à vista 30 / débito 66 / crédito 66; Jeri 30 / 38,50; Beach Gloss 40 / 55.
+  Estado de antes em `stilo-promocoes-antes.txt`. As duas promoções **continuam valendo nas lojas** (a #19 nas 8, até 05/12) — encerrar é do Dennis/Pedro.
+- **Armadilha 145:** o PDV guarda os preços do produto no momento em que ele entra na venda; mudar a promoção com o item já na tela não
+  recalcula — tirar o item e bipar de novo (ou recarregar o PDV).
