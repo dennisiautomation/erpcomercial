@@ -23,9 +23,11 @@ use Illuminate\Support\Facades\Storage;
  * o bloco que desenha o mapa e, ao ser aplicado, liga a retirada nas lojas que vendem
  * — e só se a loja ainda não decidiu.
  *
- * A capa não usa foto: é o rosa e o dourado do logo, com o monograma SV. As fotos de
- * produto de exemplo (banco de imagens livre) só aparecem na PRÉVIA, enquanto nenhum
- * produto real estiver marcado.
+ * 05/12/2026: a capa e o bloco "Nossas lojas" usam as FOTOS DAS LOJAS que a cliente mandou
+ * (tratadas: fios, sujeira e gente tirados, luz acertada, sem mudar a fachada). Vão para a
+ * pasta da loja como qualquer imagem e a lojista troca no editor / em Lojas físicas.
+ * aplicarFotos() só preenche o que está em branco. As fotos de produto de exemplo (banco de
+ * imagens livre) só aparecem na PRÉVIA, enquanto nenhum produto real estiver marcado.
  */
 class StiloVinte
 {
@@ -34,7 +36,18 @@ class StiloVinte
     private const ARQUIVOS = [
         'logo.png', 'logo-dourada.png', 'logo-vinho.png', 'marca.png', 'marca.svg', 'favicon.png', 'compartilhar.jpg',
         'ex-1.jpg', 'ex-2.jpg', 'ex-3.jpg', 'ex-4.jpg', 'ex-5.jpg', 'ex-6.jpg', 'ex-7.jpg', 'ex-8.jpg',
+        'capa-1.jpg', 'capa-2.jpg', 'capa-3.jpg', 'loja-02.jpg', 'loja-04.jpg', 'loja-05.jpg',
     ];
+
+    /**
+     * Foto de fachada de cada loja, pela numeração que a cliente usou nas fotos ("Loja 2 - Rui Barbosa",
+     * "Loja 04 - Parque Piauí", "Loja 5 - Riverside") = número da unidade no ERP (02 JS FILIAL, 04 PRIME MATRIZ,
+     * 05 PRIME FILIAL). A "Loja 6 - Timon" não entra: a 06 do cadastro fica na Rua Coelho Rodrigues, em Teresina.
+     */
+    private const FACHADAS = ['02 JS FILIAL' => 'loja-02.jpg', '04 PRIME MATRIZ' => 'loja-04.jpg', '05 PRIME FILIAL' => 'loja-05.jpg'];
+
+    /** Capa: um banner por foto (1 = loja do shopping, 2 = Parque Piauí, 3 = Rui Barbosa). */
+    private const CAPAS = ['capa-1.jpg', 'capa-2.jpg', 'capa-3.jpg'];
 
     /** Produtos de exemplo da prévia: [nome, categoria, preço, preço normal (0 = sem promoção), foto]. */
     private const EXEMPLOS = [
@@ -93,7 +106,7 @@ class StiloVinte
     {
         self::copiarArquivos($loja);
 
-        return self::montarBlocos();
+        return self::montarBlocos($loja);
     }
 
     /**
@@ -132,6 +145,7 @@ class StiloVinte
                 ->map(fn (array $u) => ['mostrar' => true, 'nome' => '', 'retirada' => LojasFisicas::estoqueId($loja, $u['id']) !== null, 'horario' => '', 'lat' => null, 'lng' => null])
                 ->all();
         }
+        $config[LojasFisicas::CHAVE] = self::fotosDasLojas($loja, (array) $config[LojasFisicas::CHAVE]);
 
         $loja->update([
             'modelo' => self::CHAVE,
@@ -140,6 +154,56 @@ class StiloVinte
             'rascunho' => null,
             'config' => $config,
         ]);
+    }
+
+    /**
+     * Põe as fotos das lojas onde ainda NÃO há foto: banners da capa sem imagem (página publicada e rascunho)
+     * e a fachada das lojas em Lojas físicas. Nada que a lojista já escolheu é trocado. Devolve o que mudou.
+     *
+     * @return array{capa: int, lojas: int}
+     */
+    public static function aplicarFotos(LojaOnline $loja): array
+    {
+        self::copiarArquivos($loja);
+        $feito = ['capa' => 0, 'lojas' => 0];
+        $comCapa = function (?array $blocos) use ($loja, &$feito): ?array {
+            if ($blocos === null) {
+                return null;
+            }
+            foreach ($blocos as $b => $bloco) {
+                if (($bloco['tipo'] ?? '') !== 'carrossel') {
+                    continue;
+                }
+                foreach (array_keys($bloco['lista'] ?? []) as $n => $chave) {
+                    if (blank($bloco['lista'][$chave]['imagem'] ?? '') && isset(self::CAPAS[$n])) {
+                        $blocos[$b]['lista'][$chave]['imagem'] = self::caminho($loja, self::CAPAS[$n]);
+                        $blocos[$b]['lista'][$chave]['tom'] = 'escuro';
+                        $feito['capa']++;
+                    }
+                }
+                break; // só o primeiro carrossel (a capa)
+            }
+
+            return $blocos;
+        };
+
+        $dados = ['blocos' => $comCapa($loja->blocos)];
+        if (is_array($loja->rascunho) && is_array($loja->rascunho['blocos'] ?? null)) {
+            $dados['rascunho'] = ['blocos' => $comCapa($loja->rascunho['blocos'])] + $loja->rascunho;
+        }
+        $config = $loja->config ?? [];
+        if (array_key_exists(LojasFisicas::CHAVE, $config)) {
+            $conta = fn (array $l) => collect($l)->filter(fn ($x) => filled($x['foto'] ?? null))->count();
+            $antes = $conta((array) $config[LojasFisicas::CHAVE]);
+            $config[LojasFisicas::CHAVE] = self::fotosDasLojas($loja, (array) $config[LojasFisicas::CHAVE]);
+            $feito['lojas'] = $conta($config[LojasFisicas::CHAVE]) - $antes;
+            $dados['config'] = $config;
+        }
+        if ($feito['capa'] + $feito['lojas'] > 0) {
+            $loja->update($dados);
+        }
+
+        return $feito;
     }
 
     /** Cartões de exemplo (mesmo formato de CatalogoLoja::paraVitrine): só na prévia, sem carrinho. */
@@ -177,11 +241,16 @@ class StiloVinte
 
     /* ---------------------------------------------------------------- */
 
-    private static function montarBlocos(): array
+    private static function montarBlocos(?LojaOnline $loja = null): array
     {
-        $slide = fn (string $titulo, string $texto, string $botao, string $link) => [
-            'imagem' => '', 'titulo' => $titulo, 'texto' => $texto, 'botao_texto' => $botao, 'botao_link' => $link, 'tom' => 'escuro', 'lado' => 'esquerda',
-        ];
+        // 05/12/2026: com a loja em mãos, cada banner da capa já vem com a foto de uma loja (CAPAS)
+        $capa = 0;
+        $slide = function (string $titulo, string $texto, string $botao, string $link) use ($loja, &$capa) {
+            $imagem = $loja ? self::caminho($loja, self::CAPAS[$capa % count(self::CAPAS)]) : '';
+            $capa++;
+
+            return ['imagem' => $imagem, 'titulo' => $titulo, 'texto' => $texto, 'botao_texto' => $botao, 'botao_link' => $link, 'tom' => 'escuro', 'lado' => 'esquerda'];
+        };
         $vitrine = fn (string $titulo, string $origem, string $formato) => ['tipo' => 'vitrine', 'titulo' => $titulo, 'origem' => $origem,
             'categoria_id' => null, 'quantidade' => 8, 'colunas' => 4, 'formato' => $formato];
 
@@ -209,6 +278,20 @@ class StiloVinte
             ['tipo' => 'redes', 'titulo' => 'Acompanhe a Stilo Vinte', 'texto' => 'Novidade todo dia no Instagram.'],
             ['tipo' => 'newsletter', 'titulo' => 'Novidades primeiro para as Stilovers', 'texto' => 'Lançamentos e promoções no seu e-mail.', 'botao_texto' => 'Quero receber'],
         ];
+    }
+
+    /** Fachada nas lojas que ainda não têm foto, pela numeração da unidade (ver FACHADAS). */
+    private static function fotosDasLojas(LojaOnline $loja, array $gravado): array
+    {
+        foreach (LojasFisicas::todas($loja) as $id => $u) {
+            $arquivo = self::FACHADAS[mb_strtoupper(trim($u['nome_erp']))] ?? null;
+            if ($arquivo && blank($gravado[$id]['foto'] ?? null)) {
+                $gravado[$id] = ((array) ($gravado[$id] ?? [])) + ['mostrar' => true, 'nome' => '', 'retirada' => false, 'horario' => '', 'lat' => null, 'lng' => null];
+                $gravado[$id]['foto'] = self::caminho($loja, $arquivo);
+            }
+        }
+
+        return $gravado;
     }
 
     private static function caminho(LojaOnline $loja, string $arquivo): string

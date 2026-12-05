@@ -62,6 +62,9 @@ class LojasFisicas
                     'mostrar' => array_key_exists('mostrar', $c) ? (bool) $c['mostrar'] : true,
                     'retirada' => array_key_exists('retirada', $c) ? (bool) $c['retirada'] : $origem,
                     'horario' => (string) ($c['horario'] ?? ''),
+                    // 05/12/2026: foto da fachada (Loja online → Lojas físicas); caminho no disco público e o endereço para a tela
+                    'foto' => filled($c['foto'] ?? null) ? (string) $c['foto'] : '',
+                    'foto_url' => filled($c['foto'] ?? null) ? (string) LojaContexto::arquivo((string) $c['foto']) : '',
                     'lat' => $lat !== null && $lng !== null ? $lat : null,
                     'lng' => $lat !== null && $lng !== null ? $lng : null,
                     'rua' => $rua,
@@ -197,14 +200,17 @@ class LojasFisicas
      * O que a tela "Lojas físicas" mandou, pronto para gravar em `config.lojas_fisicas`.
      * Só unidades ativas da própria empresa; coordenada fora do Brasil é descartada.
      *
-     * @param  array<int|string, mixed>  $entrada  [unidade_id => [mostrar, nome, retirada, horario, lat, lng]]
+     * @param  array<int|string, mixed>  $entrada  [unidade_id => [mostrar, nome, retirada, horario, lat, lng, tirar_foto]]
      * @return array<int, array<string, mixed>>
      */
     public static function limpar(LojaOnline $loja, array $entrada): array
     {
         $out = [];
+        $gravado = (array) (($loja->config ?? [])[self::CHAVE] ?? []);
         foreach (self::todas($loja)->keys() as $id) {
             $l = (array) ($entrada[$id] ?? []);
+            // a foto não vem no formulário (é arquivo): fica a que já está, a não ser que a lojista mande tirar
+            $foto = empty($l['tirar_foto']) ? (string) ($gravado[$id]['foto'] ?? '') : '';
             $lat = is_numeric($l['lat'] ?? null) ? round((float) $l['lat'], 6) : null;
             $lng = is_numeric($l['lng'] ?? null) ? round((float) $l['lng'], 6) : null;
             $noBrasil = $lat !== null && $lng !== null && $lat > -34.0 && $lat < 5.5 && $lng > -74.0 && $lng < -34.0;
@@ -215,6 +221,7 @@ class LojasFisicas
                 'horario' => mb_substr(trim(strip_tags((string) ($l['horario'] ?? ''))), 0, 120),
                 'lat' => $noBrasil ? $lat : null,
                 'lng' => $noBrasil ? $lng : null,
+                'foto' => str_starts_with($foto, 'loja-online/' . (int) $loja->empresa_id . '/') ? $foto : '',
             ];
         }
 

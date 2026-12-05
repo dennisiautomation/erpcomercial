@@ -11997,3 +11997,104 @@ Pedido: o relatório (`/app/relatorios/movimentacoes-estoque`, `RelatorioControl
 - O valor de venda não abate desconto dado no total da venda (vendas.desconto_valor).
 - Conferido com MISS MERLINDA, loja 26, nov/2026: R$ 599.924,00 entrou / R$ 90.809,00 saiu (quantidades iguais às de antes). O ajuste de 10/11 da "taxa de entrega" (608 → 500.000 un.) infla as entradas — decisão da loja, não mexer.
 - **Rollback:** `/home/ubuntu/erp-backups/rel-estoque-valores-20261204/` (os 2 arquivos de antes) → docker cp + chown www-data + USR2.
+
+
+## Loja online STILO VINTE: fotos das lojas (tratadas no Gemini) + abertura do SV + movimento ao rolar (05/12/2026) — branch `loja-stilovinte-fotos-05dez`, 🟢 EM PRODUÇÃO 05/12/2026 08:49 BRT
+
+**Pedido do Dennis (05/12):** "analise os templates da stilo vinte… deixar bem profissional, pesquise skills 3d para abertura e
+movimento… veja as fotos das lojas (Drive da cliente) … precisam de tratamento, pode fazer com o gemini … inclua estas imagens e vamos
+melhorar ambos os templates". Plano aprovado por ele: "Sim, pode fazer".
+
+**Onde cada coisa vive: a FOTO de cada loja física é da loja, em `lojas_online.config['lojas_fisicas'][unidade_id]['foto']` (caminho no
+disco público), editada em Loja online → Lojas físicas; as fotos da capa são as `imagem` dos banners do carrossel (editor, como
+sempre). As fotos de partida moram no modelo (`resources/loja-modelos/stilovinte/capa-*.jpg`, `loja-0*.jpg`) e só entram onde está
+em branco (`StiloVinte::aplicarFotos`). A abertura e o movimento são só VISUAL do modelo (`loja/modelos/stilovinte.blade.php`).**
+
+### Fotos (Drive `1euco6QQJSBMjbdMUG4rQy85YL46bSazt`, conta da cliente)
+- 10 arquivos: 6 fotos de loja + 4 PNG do logo (variações sem fundo, 1083 px — não usados ainda; o logo em vetor continua faltando).
+- **Tratamento:** Gemini `gemini-3-pro-image-preview` (Nano Banana Pro, 2K), a mesma chave/modelo do painel do ia365.com.br (o Dennis
+  colou a chave na conversa: usada só em memória, não gravada). Antes de mandar, cada foto em pé foi recortada em 3:4 por mim (para o
+  Gemini não inventar laterais). Pedido: manter fachada, letreiro e vitrine; tirar fios, balões, gente, sujeira; endireitar; acertar luz.
+- **Conferido foto a foto (antes × depois) e o que foi recusado:**
+  - Riverside 2ª rodada: o Gemini **apagou as luzes de LED em onda** da parede → recusada; 1ª rodada da foto girada **inventou um "SV"
+    na parede** → recusada. Ficou a foto sem nome do Drive (é o mesmo Riverside: mesma faixa "Um novo capítulo começa aqui", mesmo LED),
+    tratada na 1ª rodada: faixas de Natal tiradas, sem nada inventado.
+  - Rui Barbosa (2 ângulos): 1ª rodada quase não mudou; com instrução por foto saíram fios e balões (a 2ª foto só na 3ª rodada).
+  - Parque Piauí: saíram manchas, poça e as pessoas lá dentro; **o Gemini também apagou a pintura de vaga de cadeirante da rua**
+    (pedi para manter marcação permanente; ele tirou mesmo assim). Avisar o Dennis.
+  - "Loja 6 - Timon": **não usada** — a 06 do cadastro (`06 PRIME FILIAL`) fica na Rua Coelho Rodrigues, Teresina; não há loja de Timon.
+  - A foto "Loja 5 - Riverside" do Drive está gravada DEITADA (90°); girada ela é a mesma fachada da foto sem nome.
+- Ligação foto → loja pela numeração que a cliente usou = número da unidade (`StiloVinte::FACHADAS`): `02 JS FILIAL` (Rui Barbosa,
+  sala 09) ← "Loja 2", `04 PRIME MATRIZ` (Parque Piauí) ← "Loja 04", `05 PRIME FILIAL` (Riverside) ← "Loja 5". As outras ficam sem foto.
+- Capa: `capa-1` Riverside (1920×1434), `capa-2` Parque Piauí, `capa-3` Rui Barbosa (1536×2057); fachadas 900–1200 px. Originais e
+  rodadas do Gemini ficaram no scratchpad da sessão (descartável).
+
+### O que mudou na tela
+| Onde | O quê |
+|---|---|
+| Capa versão 1 (`topo=rosa`) | a foto da loja ocupa o painel da direita; o CORTE inclinado agora é uma camada do campo por cima da foto (`::after` com `background:inherit`) e o fio dourado é o `::before` — a foto fica retangular e pode deslizar sem desalinhar o corte. Banners alternam rosa / rosa claro / vinho |
+| Capa versão 2 (`topo=vinho`) | foto de ponta a ponta sob véu vinho mais leve, com os dois fios dourados inclinados |
+| Bloco "Nossas lojas" (`lojas_mapa`, vale para qualquer exclusivo) | faixa de fachadas acima do mapa (só lojas com foto): número em Bodoni itálico, nome, "Ver no mapa" (leva o mapa até a loja e rola até ele) |
+| Loja online → Lojas físicas | campo de foto por loja (JPG/PNG/WebP até 8 MB), miniatura da atual, "Tirar a foto"; salvar sem mandar foto mantém a que estava |
+| Abertura (só página inicial, 1×/visita) | campo rosa (vinho na versão 2); o SV se desenha em traço dourado, gira de 42° para a frente (3D), enche de ouro com um brilho passando, "STILO VINTE por Jamily Sousa" aparece; um fio dourado corta a tela na inclinação do V e as duas metades se afastam pela diagonal. ~2,1 s; clique/tecla/rolagem pula (abre em ~0,4 s) |
+| Ao rolar | títulos de seção, fachadas e a caixa de novidades entram "cortados" pela diagonal do V (`animation-timeline: view()`); a foto da fachada se aproxima; a foto da capa desliza dentro do painel quando o banner troca (`view(inline)` do próprio carrossel); com mouse, a moldura da fachada inclina e um brilho dourado segue o cursor |
+
+**Regras da abertura:** só com `movimento = completo`, sem "reduzir movimento", fora de iframe (o editor não vê) e só uma vez por
+visita (`sessionStorage['sv-abriu']`). O `<head>` marca `html.sv-abre` antes de pintar e um `html::after` da cor do campo cobre a página
+até a cena montar; essa cobertura **some sozinha em 3 s** (animação CSS) se o script falhar; rede lenta (>2,6 s até o SVG) = não começa;
+seguro de 4,5 s remove a cena. Navegador sem `animation-timeline` mostra tudo parado e visível (nada fica escondido esperando script).
+
+### Armadilhas
+- **146. `clip-path` na própria `<img>` anda junto com `translate/scale`:** para a foto deslizar dentro de um painel cortado, o corte
+  tem de ser OUTRA camada por cima (aqui o `::after` do slide com `background:inherit`), não o recorte da imagem.
+- **147. `animation-timeline: view()` usa o rolador mais próximo:** dentro do carrossel (trilho com `overflow-x:auto`) a linha do tempo
+  da foto é a do carrossel, não a da página — por isso `view(inline)`; efeito de rolagem da PÁGINA não funciona dentro do trilho.
+- **148. Gemini em foto de fachada:** pedido genérico muda quase nada; pedido específico por foto (onde está o balão, quais fios) funciona,
+  mas ele também tira/inventa coisas (LED apagado, "SV" na parede, vaga de cadeirante apagada). Conferir antes × depois, letra por
+  letra do letreiro, e recusar a rodada que mudou a fachada.
+
+### Validação (05/12)
+- `scripts/validar-loja-stilovinte-02dez.sh` (arquivo `LojaRetiradaUnidadeTest`): **13 ✅ / 0 ❌**, teste novo
+  `test_modelo_stilo_vinte_poe_as_fotos_das_lojas_na_capa_e_nas_fachadas_sem_trocar_o_que_a_loja_escolheu` (capa e fachadas no instalar;
+  página com capa, fachadas e abertura só na inicial; reaplicar não troca nada e só preenche banner em branco; envio de foto pela tela,
+  "Tirar a foto", salvar sem foto mantém, PDF recusado). O teste antigo da tela ganhou `'foto' => ''` no que é gravado.
+  Suíte inteira (`FILTRO=""`): **599 testes, 597 ✅ e só as 2 falhas antigas** (`LoginTest::test_oito_senhas_erradas_travam_o_email`,
+  `PdvTest::test_caixa_fechamento_calculates_correctly`).
+- Navegador, ambiente `sv-*` (`~/erp-validacao/loja-stilovinte-fotos-05dez/`: `ambiente.sh` = o de 02/12 apontando para esta branch;
+  `capturas.mjs` rola como visitante com movimento ligado; `painel.mjs`): versões 1 e 2, 1366 e 390 px — abertura nos 4 tempos, cena sai
+  sozinha, 2ª visita sem abertura, 3 fotos de capa carregadas, 3 fachadas, **sem rolagem lateral, nenhum erro de JavaScript**; tela
+  Lojas físicas com 8 campos de foto e 3 miniaturas. Capturas em `rosa/`, `vinho/`, `folha*.jpg`.
+- **Não validado:** Safari/iPhone de verdade (abertura e `animation-timeline`); a foto enviada pela tela aparecendo no site em produção.
+
+### 🟢 EM PRODUÇÃO 05/12/2026 08:49 BRT (ordem do Dennis: "Sim, pode subir")
+Troca a quente do commit `707726d` (7 alterados + 6 fotos; md5 conferido; 322 telas compiladas sem erro; login 200). Antes: os 7 arquivos
+da produção = `main` 98edc24. `aplicarFotos(loja 4)` → `{"capa":6,"lojas":3}` (capa conta publicado + rascunho do editor). Lojas com foto:
+10 (Parque Piauí), 13 (Rui Barbosa sala 09), 15 (Riverside). Loja segue `publicada=0`. Backup + `deploy.sh` em
+`~/erp-backups/pre-loja-stilovinte-fotos-20261205/` (7 arquivos, `lojas_online-4.json`, imagem `erp-com-app:pre-loja-stilovinte-fotos-20261205`).
+Conferência só leitura pelos 2 links de prévia, rosa/vinho × computador/celular, movimento ligado: **24 ✅ / 0 ❌** (abertura roda e sai da
+frente, 3 fotos no topo, 3 fachadas, 0 erro de JS, 0 arquivo quebrado). Armadilha 149: o servidor não alcança o próprio IP público
+(erp.ia365.com.br → 177.104.137.179 dá timeout daqui de dentro, e um leitor externo fora do Brasil também); conferir com
+`--host-resolver-rules=MAP erp.ia365.com.br 127.0.0.1` / `curl --resolve erp.ia365.com.br:443:127.0.0.1` e olhar o access.log do nginx
+(cliente real no PDV às 08:53 BRT com 200).
+**Git (05/12/2026 ~09:05 BRT, ordem do Dennis: "Sim, main e GitHub"):** GitHub `main` avançou 98edc24 → `ec7d31d` (só a Stilo Vinte);
+a `main` local recebeu a branch por merge (ela já tinha os 2 commits do relatório em R$ de 04/12, que seguem FORA do GitHub, sem ordem).
+
+### Como subir quando o Dennis mandar (troca a quente, SEM migration)
+1. Backup: os 7 arquivos alterados do container (conferir md5 = `main`), linha `lojas_online` id 4 (JSON) e `docker commit` da imagem em
+   `~/erp-backups/pre-loja-stilovinte-fotos-<data>/`.
+2. `git archive` dos 7 alterados + 6 fotos novas → `chown www-data` → `php -l` → `view:cache` como `www-data` (sem rota nova; config
+   igual) → `php -l` nas compiladas → `kill -USR2` no php-fpm.
+3. `StiloVinte::aplicarFotos(LojaOnline::find(4))` (tinker, como `www-data`): esperado `capa 3, lojas 3` (só preenche o que está em branco).
+4. Conferir só leitura: prévia da dona com as fotos e a abertura; Lojas físicas com as miniaturas; Miss Merlinda e Cell Master sem mudança.
+**Rollback:** voltar os 7 arquivos, apagar as 6 fotos novas do modelo e `loja-online/3/stilovinte-{capa,loja}-*`, `view:cache` + USR2;
+a linha da loja volta com o JSON guardado.
+Arquivos alterados (7): `app/Http/Controllers/App/LojaOnlineGestaoController.php`, `app/Services/LojaOnline/{LojasFisicas,Exclusivos/StiloVinte}.php`,
+`resources/views/app/loja-online/lojas-fisicas.blade.php`, `resources/views/loja/blocos/lojas_mapa.blade.php`,
+`resources/views/loja/modelos/stilovinte.blade.php`, `resources/views/loja/partials/estilo4.blade.php` (+ o teste).
+Novos (6): `resources/loja-modelos/stilovinte/{capa-1,capa-2,capa-3,loja-02,loja-04,loja-05}.jpg`.
+
+### Pendências (Dennis / cliente)
+1. Ordem para subir em produção (e, à parte, para `main`/GitHub).
+2. Foto das lojas sem foto (Centro · Rui Barbosa 143B, Dirceu, Coelho Rodrigues, Barroso); a lojista manda pela tela Lojas físicas.
+3. Timon: a cliente fala em loja de Timon e mandou foto, mas o cadastro não tem essa unidade (a 06 está na Coelho Rodrigues).
+4. Ok do Dennis para a vaga de cadeirante apagada na foto do Parque Piauí (se não, refaço sem tirar a marcação).
