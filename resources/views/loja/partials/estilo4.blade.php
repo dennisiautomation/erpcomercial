@@ -204,6 +204,15 @@
 .lj-mapa__cabeca{margin-bottom:1.4rem;max-width:44rem}
 .lj-mapa__cabeca p{margin:.4rem 0 0;color:var(--suave)}
 .lj-mapa__corpo{display:grid;gap:1rem}
+/* 05/12/2026: fachadas das lojas acima do mapa (só quando a loja mandou foto) */
+.lj-mapa__fotos{list-style:none;margin:0 0 1.4rem;padding:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(240px,1fr);gap:1rem;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin}
+.lj-mapa__fachada{position:relative;margin:0;scroll-snap-align:start;border-radius:var(--raio);overflow:hidden;aspect-ratio:4/5;background:var(--quadro)}
+.lj-mapa__fachada img{width:100%;height:100%;object-fit:cover;display:block}
+.lj-mapa__legenda{position:absolute;inset:auto 0 0 0;display:grid;grid-template-columns:auto 1fr;gap:0 .6rem;align-items:baseline;padding:2.6rem 1rem .9rem;color:#fff;background:linear-gradient(transparent,rgb(0 0 0/.62))}
+.lj-mapa__legenda .lj-mapa__n{grid-row:1/span 2;opacity:1;font-size:1.3rem}
+.lj-mapa__legenda strong{font-size:1.05rem;line-height:1.2}
+button.lj-mapa__ver{all:unset;cursor:pointer;grid-column:2;font-size:.82rem;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+button.lj-mapa__ver:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:3px}
 @media (min-width:900px){.lj-mapa__corpo[data-com-mapa]{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:stretch}}
 .lj-mapa__tela{position:relative;min-height:340px;border-radius:var(--raio);overflow:hidden;background:var(--quadro);isolation:isolate}
 @media (min-width:900px){.lj-mapa__tela{min-height:520px}}

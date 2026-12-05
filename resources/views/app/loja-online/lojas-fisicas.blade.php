@@ -20,7 +20,7 @@
         <div>A <strong>retirada na loja está desligada</strong> em <a href="{{ route('app.loja-online.configuracoes') }}">Configurações</a>. As lojas marcadas aqui só passam a aceitar retirada depois que você ligar lá.</div></div>
 @endif
 
-<form method="POST" action="{{ route('app.loja-online.lojas-fisicas.salvar') }}" id="formLojas">
+<form method="POST" action="{{ route('app.loja-online.lojas-fisicas.salvar') }}" id="formLojas" enctype="multipart/form-data">
     @csrf @method('PUT')
     <div class="row g-3">
         <div class="col-lg-6 order-lg-2">
@@ -81,6 +81,24 @@
                             </div>
                         </div>
                         @if($semEst)<div class="form-text">Esta loja não tem estoque de venda, então não dá para retirar nela.</div>@endif
+
+                        {{-- 05/12/2026: foto da fachada, mostrada no bloco "Nossas lojas" do site --}}
+                        <div class="d-flex align-items-center gap-3 mt-3">
+                            @if($l['foto_url'] !== '')
+                                <img src="{{ $l['foto_url'] }}" alt="Foto atual da loja {{ $l['nome'] }}" width="96" height="64" style="object-fit:cover;border-radius:6px" loading="lazy">
+                            @endif
+                            <div class="flex-grow-1">
+                                <label class="form-label small mb-1" for="lf-foto-{{ $l['id'] }}">{{ $l['foto_url'] !== '' ? 'Trocar a foto da loja' : 'Foto da loja (fachada)' }}</label>
+                                <input type="file" class="form-control form-control-sm @error('fotos.' . $l['id']) is-invalid @enderror" id="lf-foto-{{ $l['id'] }}" name="fotos[{{ $l['id'] }}]" accept="image/jpeg,image/png,image/webp" @disabled(! $pode)>
+                                @error('fotos.' . $l['id'])<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                @if($l['foto_url'] !== '')
+                                    <div class="form-check mt-1">
+                                        <input class="form-check-input" type="checkbox" id="lf-tf-{{ $l['id'] }}" name="lojas[{{ $l['id'] }}][tirar_foto]" value="1" @disabled(! $pode)>
+                                        <label class="form-check-label small" for="lf-tf-{{ $l['id'] }}">Tirar a foto</label>
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
 
                         <input type="hidden" name="lojas[{{ $l['id'] }}][lat]" value="{{ old('lojas.' . $l['id'] . '.lat', $l['lat']) }}" data-lf-lat>
                         <input type="hidden" name="lojas[{{ $l['id'] }}][lng]" value="{{ old('lojas.' . $l['id'] . '.lng', $l['lng']) }}" data-lf-lng>

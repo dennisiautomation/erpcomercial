@@ -18,6 +18,22 @@
         <h2 id="{{ $idBloco }}-t">{{ $bloco['titulo'] ?: 'Nossas lojas' }}</h2>
         @if(filled($bloco['texto'] ?? ''))<p>{{ $bloco['texto'] }}</p>@endif
     </div>
+    @php($comFoto = $lojasBloco->filter(fn ($l) => ($l['foto_url'] ?? '') !== '')->values())
+    @if($comFoto->isNotEmpty())
+        {{-- 05/12/2026: fachadas das lojas (foto enviada em Loja online → Lojas físicas) --}}
+        <ul class="lj-mapa__fotos" aria-label="Fotos das lojas">
+            @foreach($comFoto as $l)
+                <li class="lj-mapa__fachada" style="--i:{{ $loop->index }}">
+                    <img src="{{ $l['foto_url'] }}" alt="Fachada da loja {{ $l['nome'] }}" loading="lazy" decoding="async">
+                    <div class="lj-mapa__legenda">
+                        <span class="lj-mapa__n" aria-hidden="true">{{ str_pad((string) ($ordemLoja[$l['id']] + 1), 2, '0', STR_PAD_LEFT) }}</span>
+                        <strong>{{ $l['nome'] }}</strong>
+                        @if($l['lat'] !== null)<button type="button" class="lj-mapa__ver" data-lj-mapa-foco="{{ $l['id'] }}" data-lj-mapa-rolar>Ver no mapa <i class="bi bi-arrow-down-right" aria-hidden="true"></i></button>@endif
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+    @endif
     <div class="lj-mapa__corpo" @if($comPonto->isNotEmpty()) data-com-mapa @endif>
         @if($comPonto->isNotEmpty())
             <div class="lj-mapa__tela">
@@ -89,7 +105,10 @@
             mapa.on('click', function () { mapa.scrollWheelZoom.enable(); });
             secao.addEventListener('click', function (ev) {
                 var b = ev.target.closest('[data-lj-mapa-foco]');
-                if (b) ativar(b.dataset.ljMapaFoco, true);
+                if (b) {
+                    ativar(b.dataset.ljMapaFoco, true);
+                    if (b.hasAttribute('data-lj-mapa-rolar')) tela.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center'});
+                }
             });
         }).catch(function () { tela.textContent = 'Não foi possível carregar o mapa agora. Use “Como chegar” em cada loja.'; });
     }

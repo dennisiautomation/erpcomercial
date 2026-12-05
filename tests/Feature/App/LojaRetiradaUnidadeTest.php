@@ -9,6 +9,7 @@ use App\Services\LojaOnline\Exclusivos\StiloVinte;
 use App\Services\LojaOnline\LojasFisicas;
 use App\Services\LojaOnline\ModelosLoja;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -226,7 +227,7 @@ class LojaRetiradaUnidadeTest extends TestCase
         ]])->assertRedirect('/app/loja-online/lojas-fisicas')->assertSessionHas('success');
 
         $cfg = $this->loja->fresh()->config[LojasFisicas::CHAVE];
-        $this->assertEquals(['mostrar' => true, 'nome' => 'Centro x', 'retirada' => true, 'horario' => '8h às 18h', 'lat' => -5.0892, 'lng' => -42.8016], $cfg[$this->unidade->id]);
+        $this->assertEquals(['mostrar' => true, 'nome' => 'Centro x', 'retirada' => true, 'horario' => '8h às 18h', 'lat' => -5.0892, 'lng' => -42.8016, 'foto' => ''], $cfg[$this->unidade->id]);
         $this->assertFalse($cfg[$this->filial->id]['mostrar']);
         $this->assertFalse($cfg[$this->filial->id]['retirada']);
         $this->assertNull($cfg[$this->filial->id]['lat'], 'ponto fora do Brasil é descartado');
@@ -402,5 +403,65 @@ class LojaRetiradaUnidadeTest extends TestCase
         // o editor entrega um link por versão (loja fora do ar)
         $loja->update(['publicada' => false]);
         $this->actingAsUser($this->dono, $this->unidade)->get('/app/loja-online/editor')->assertOk()->assertSee('linksPrevia: {"topo":{"rosa":"', false);
+    }
+
+    public function test_modelo_stilo_vinte_poe_as_fotos_das_lojas_na_capa_e_nas_fachadas_sem_trocar_o_que_a_loja_escolheu(): void
+    {
+        Storage::fake('public');
+        // a numeração das fotos da cliente bate com a da unidade no ERP (05 PRIME FILIAL = "Loja 5 - Riverside")
+        $this->shopping->update(['nome' => '05 PRIME FILIAL']);
+        $pasta = 'loja-online/' . $this->empresa->id . '/';
+
+        $this->loja->update(['modelo_exclusivo' => 'stilovinte']);
+        StiloVinte::instalar($this->loja->fresh());
+        $loja = $this->loja->fresh();
+
+        $capa = collect($loja->blocos)->firstWhere('tipo', 'carrossel')['lista'];
+        $this->assertSame([$pasta . 'stilovinte-capa-1.jpg', $pasta . 'stilovinte-capa-2.jpg', $pasta . 'stilovinte-capa-3.jpg'], array_column($capa, 'imagem'));
+        Storage::disk('public')->assertExists($pasta . 'stilovinte-capa-1.jpg');
+        $lojas = $loja->config[LojasFisicas::CHAVE];
+        $this->assertSame($pasta . 'stilovinte-loja-05.jpg', $lojas[$this->shopping->id]['foto']);
+        $this->assertSame('', $lojas[$this->filial->id]['foto'] ?? '', 'unidade sem foto da cliente fica sem foto');
+
+        // a página mostra a capa com a foto, a fachada da loja e prepara a abertura (só na página inicial)
+        $this->get('/loja/moda')->assertOk()
+            ->assertSee('stilovinte-capa-1.jpg', false)->assertSee('class="lj-mapa__fotos"', false)
+            ->assertSee('alt="Fachada da loja', false)->assertSee("h.classList.add('sv-abre')", false);
+        $this->get('/loja/moda/produtos')->assertOk()->assertDontSee("h.classList.add('sv-abre')", false);
+
+        // aplicar de novo não troca nada; banner que a loja trocou fica, o que ficou sem foto ganha a do modelo
+        $this->assertSame(['capa' => 0, 'lojas' => 0], StiloVinte::aplicarFotos($loja->fresh()));
+        $blocos = $loja->fresh()->blocos;
+        $i = array_search('carrossel', array_column($blocos, 'tipo'), true);
+        $blocos[$i]['lista'][0]['imagem'] = $pasta . 'minha-capa.jpg';
+        $blocos[$i]['lista'][1]['imagem'] = '';
+        $loja->fresh()->update(['blocos' => $blocos]);
+        $this->assertSame(['capa' => 1, 'lojas' => 0], StiloVinte::aplicarFotos($loja->fresh()));
+        $lista = collect($loja->fresh()->blocos)->firstWhere('tipo', 'carrossel')['lista'];
+        $this->assertSame($pasta . 'minha-capa.jpg', $lista[0]['imagem']);
+        $this->assertSame($pasta . 'stilovinte-capa-2.jpg', $lista[1]['imagem']);
+
+        // na tela Lojas físicas a lojista manda a foto de outra loja e tira a de uma
+        $form = fn (array $extra = []) => ['lojas' => [
+            $this->unidade->id => ['mostrar' => '1', 'retirada' => '1'],
+            $this->filial->id => ['mostrar' => '1', 'retirada' => '1'],
+            $this->shopping->id => ['mostrar' => '1', 'retirada' => '1'] + $extra,
+        ]];
+        $this->actingAsUser($this->dono, $this->unidade)->put('/app/loja-online/lojas-fisicas', $form() + [
+            'fotos' => [$this->filial->id => UploadedFile::fake()->image('fachada.jpg', 800, 1000)],
+        ])->assertRedirect('/app/loja-online/lojas-fisicas')->assertSessionHas('success');
+        $cfg = $loja->fresh()->config[LojasFisicas::CHAVE];
+        $this->assertStringStartsWith($pasta . 'loja-' . $this->filial->id . '-', $cfg[$this->filial->id]['foto']);
+        Storage::disk('public')->assertExists($cfg[$this->filial->id]['foto']);
+        $this->assertSame($pasta . 'stilovinte-loja-05.jpg', $cfg[$this->shopping->id]['foto'], 'salvar sem mandar foto mantém a que estava');
+        $this->actingAsUser($this->dono, $this->unidade)->get('/app/loja-online/lojas-fisicas')->assertOk()->assertSee('Trocar a foto da loja');
+
+        $this->actingAsUser($this->dono, $this->unidade)->put('/app/loja-online/lojas-fisicas', $form(['tirar_foto' => '1']))->assertSessionHas('success');
+        $this->assertSame('', $loja->fresh()->config[LojasFisicas::CHAVE][$this->shopping->id]['foto']);
+
+        // arquivo que não é imagem é recusado
+        $this->actingAsUser($this->dono, $this->unidade)->put('/app/loja-online/lojas-fisicas', $form() + [
+            'fotos' => [$this->filial->id => UploadedFile::fake()->create('nota.pdf', 20, 'application/pdf')],
+        ])->assertSessionHasErrors('fotos.' . $this->filial->id);
     }
 }

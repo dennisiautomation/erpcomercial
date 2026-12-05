@@ -352,12 +352,23 @@ class LojaOnlineGestaoController extends Controller
             'lojas.*.horario' => ['nullable', 'string', 'max:120'],
             'lojas.*.lat' => ['nullable', 'numeric'],
             'lojas.*.lng' => ['nullable', 'numeric'],
+            'fotos' => ['nullable', 'array'],
+            'fotos.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
         ], [
             'lojas.*.nome.max' => 'O nome da loja no site tem até 60 letras.',
             'lojas.*.horario.max' => 'O horário tem até 120 letras.',
+            'fotos.*' => 'A foto da loja tem de ser JPG, PNG ou WebP de até 8 MB.',
         ]);
 
         $limpo = LojasFisicas::limpar($loja, $request->input('lojas', []));
+        // 05/12/2026: foto da fachada de cada loja (aparece no bloco "Nossas lojas")
+        foreach ((array) $request->file('fotos', []) as $id => $arquivo) {
+            if ($arquivo && isset($limpo[(int) $id])) {
+                $ext = strtolower($arquivo->extension() ?: 'jpg');
+                $limpo[(int) $id]['foto'] = $arquivo->storeAs('loja-online/' . (int) $loja->empresa_id,
+                    'loja-' . (int) $id . '-' . \Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(12)) . '.' . ($ext === 'jpeg' ? 'jpg' : $ext), 'public');
+            }
+        }
         // Retirada só onde existe estoque de venda — sem ele não há de onde a peça sair.
         foreach ($limpo as $id => $l) {
             if ($l['retirada'] && LojasFisicas::estoqueId($loja, (int) $id) === null) {
