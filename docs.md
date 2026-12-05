@@ -11987,7 +11987,7 @@ tabela; o defeito era a conta: nas lojas "preço cadastrado = cartão" da STILO 
   conferir com `--resolve erp.ia365.com.br:443:127.0.0.1` ou em `http://127.0.0.1:8091/login`. Não é queda.
 
 
-## Loja online STILO VINTE: fotos das lojas (tratadas no Gemini) + abertura do SV + movimento ao rolar (05/12/2026) — branch `loja-stilovinte-fotos-05dez`, NÃO em produção
+## Loja online STILO VINTE: fotos das lojas (tratadas no Gemini) + abertura do SV + movimento ao rolar (05/12/2026) — branch `loja-stilovinte-fotos-05dez`, 🟢 EM PRODUÇÃO 05/12/2026 08:49 BRT
 
 **Pedido do Dennis (05/12):** "analise os templates da stilo vinte… deixar bem profissional, pesquise skills 3d para abertura e
 movimento… veja as fotos das lojas (Drive da cliente) … precisam de tratamento, pode fazer com o gemini … inclua estas imagens e vamos
@@ -12053,6 +12053,17 @@ seguro de 4,5 s remove a cena. Navegador sem `animation-timeline` mostra tudo pa
   sozinha, 2ª visita sem abertura, 3 fotos de capa carregadas, 3 fachadas, **sem rolagem lateral, nenhum erro de JavaScript**; tela
   Lojas físicas com 8 campos de foto e 3 miniaturas. Capturas em `rosa/`, `vinho/`, `folha*.jpg`.
 - **Não validado:** Safari/iPhone de verdade (abertura e `animation-timeline`); a foto enviada pela tela aparecendo no site em produção.
+
+### 🟢 EM PRODUÇÃO 05/12/2026 08:49 BRT (ordem do Dennis: "Sim, pode subir")
+Troca a quente do commit `707726d` (7 alterados + 6 fotos; md5 conferido; 322 telas compiladas sem erro; login 200). Antes: os 7 arquivos
+da produção = `main` 98edc24. `aplicarFotos(loja 4)` → `{"capa":6,"lojas":3}` (capa conta publicado + rascunho do editor). Lojas com foto:
+10 (Parque Piauí), 13 (Rui Barbosa sala 09), 15 (Riverside). Loja segue `publicada=0`. Backup + `deploy.sh` em
+`~/erp-backups/pre-loja-stilovinte-fotos-20261205/` (7 arquivos, `lojas_online-4.json`, imagem `erp-com-app:pre-loja-stilovinte-fotos-20261205`).
+Conferência só leitura pelos 2 links de prévia, rosa/vinho × computador/celular, movimento ligado: **24 ✅ / 0 ❌** (abertura roda e sai da
+frente, 3 fotos no topo, 3 fachadas, 0 erro de JS, 0 arquivo quebrado). Armadilha 149: o servidor não alcança o próprio IP público
+(erp.ia365.com.br → 177.104.137.179 dá timeout daqui de dentro, e um leitor externo fora do Brasil também); conferir com
+`--host-resolver-rules=MAP erp.ia365.com.br 127.0.0.1` / `curl --resolve erp.ia365.com.br:443:127.0.0.1` e olhar o access.log do nginx
+(cliente real no PDV às 08:53 BRT com 200). `main` e GitHub seguem em 98edc24 (sem ordem).
 
 ### Como subir quando o Dennis mandar (troca a quente, SEM migration)
 1. Backup: os 7 arquivos alterados do container (conferir md5 = `main`), linha `lojas_online` id 4 (JSON) e `docker commit` da imagem em
