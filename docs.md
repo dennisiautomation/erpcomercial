@@ -12269,3 +12269,55 @@ nosso foi tratar a recusa do teste como bloqueio e pedir ao contador para "verif
   endereço de Timon (ERP: Av. Piauí 700, Centro × cartão CNPJ: Av. Presidente Médici 1906, Formosa); NCM de Dondoca, aerolook,
   kit viagem, tape 15 e tape 25; renovar o certificado da MISS MERLINDA (Dirceu/Matriz/Caxias) antes de **20/01/2027**.
 - **Pendência nossa:** o ERP converter sozinho o .pfx antigo (RC2/3DES) no upload.
+
+## PDV: aviso "NFC-e Ativa / Não Fiscal" e "CPF na nota" digitado + vídeo "Recibo ou cupom fiscal no caixa" (07/12/2026) — branch `pdv-aviso-fiscal-07dez`
+
+**Pedido do Dennis (07/12):** "preciso de um vídeo das configurações de emissão automática, se for PIX ou dinheiro se é tudo
+automático e como fica o PDV com ativado e desativado". Ao gravar as telas apareceram dois defeitos do PDV, corrigidos nesta
+branch. **Situação:** código e docs na branch, validado em ambiente descartável; **publicar em produção depende do OK do Dennis**
+(o vídeo mostra o PDV já corrigido).
+
+### O que o PDV do computador faz hoje (resposta à pergunta "é tudo automático?")
+- **Emissão desligada** (`emissao_fiscal_ativa=0`): toda venda sai com recibo, em qualquer forma de pagamento, sem pergunta.
+- **Emissão ligada**, modo Auto:
+  - cartão com a regra "Venda no cartão emite cupom fiscal automaticamente" → NFC-e direto, sem pergunta;
+  - cliente ou CPF informado com a regra "Cliente pediu CPF na nota" → NFC-e direto, sem pergunta;
+  - **PIX e dinheiro (sem CPF): o PDV PERGUNTA "Qual documento imprimir?"** com o padrão da loja destacado; Enter confirma.
+    Não é automático: é uma confirmação por venda (desenho de 24/07/2026). Com padrão "Cupom Fiscal", o destacado é o cupom.
+  - botões Auto / Recibo / Cupom Fiscal acima do Finalizar: a escolha vale para aquela venda (volta para Auto na seguinte).
+- No app da maquininha a regra é a do servidor (`ConfiguracaoLoja::emiteNfceSemEscolha`): sem pergunta, vale o padrão.
+- A frase da tela de Configurações "Cupom Fiscal (NFC-e) (toda venda sai com cupom fiscal emitido na SEFAZ)" promete mais do
+  que o PDV do computador faz (ele pergunta). Decisão em aberto com o Dennis: manter a pergunta ou criar a opção "não perguntar".
+
+### Defeito 1 — o aviso do alto do PDV olhava o campo antigo
+- `resources/views/app/pdv/index.blade.php` (e a parcial `_fiscal-indicator.blade.php`, hoje não incluída em lugar nenhum):
+  o aviso usava `emissao_fiscal_ativa && tipo_cupom_pdv === 'fiscal'`. A emissão usa `emite_nfce ?? (tipo_cupom_pdv === 'fiscal')`
+  (`PdvController`, ~linha 1061). Resultado: loja que emite NFC-e com `tipo_cupom_pdv='nao_fiscal'` mostrava **"Não Fiscal"**
+  (5 das 6 lojas da MISS MERLINDA ao ligar), e loja com `emite_nfce=0` e `tipo_cupom_pdv='fiscal'` mostrava **"NFC-e Ativa"**
+  sem emitir. Agora o aviso usa a mesma conta da emissão.
+
+### Defeito 2 — CPF digitado em "CPF/CNPJ na nota" não contava para a regra
+- `decidirDocumento()` (mesmo arquivo) só considerava o cliente escolhido (`clienteId`). Com o CPF digitado no campo avulso e a
+  regra "CPF na nota" ligada, o PDV perguntava o documento em vez de emitir direto. O servidor já contava `cliente_id || cpf_cnpj_nota`.
+  Agora o PDV faz a mesma conta.
+
+### Validação (antes = main, depois = branch, mesmo banco de exemplo)
+- `/home/ubuntu/video-tutorial/erp-emissao-automatica/captura/validar.mjs` → 14 ✅ / 0 ❌ (log em `captura/validar.log`): na main os
+  3 defeitos se reproduzem (aviso "Não Fiscal" com NFC-e ligada; aviso "NFC-e Ativa" sem emitir; CPF digitado pergunta); na branch,
+  aviso certo nos 3 estados, CPF digitado emite direto (+1 nota), dinheiro sem CPF continua perguntando, cartão continua direto,
+  CPF com a regra desligada continua perguntando, emissão desligada sai recibo direto.
+- **Armadilha do ambiente de teste:** a imagem roda com opcache sem revalidar; depois de editar um `.blade.php` montado no
+  contêiner é preciso `docker restart` (a view recompila no disco, mas o PHP segue servindo a versão antiga da memória).
+
+### Vídeo de manual "Recibo ou cupom fiscal no caixa" (~2min54, 9 cenas, voz Paulo Radames 1,0×, tom de explicação)
+- Projeto `/home/ubuntu/video-tutorial/erp-emissao-automatica/` (mesma base do vídeo "Cancelar venda de outro dia", 01/12):
+  `captura/historia.mjs` (telas + posições em `img/telas.json`), `roteiro.js`, `narracao.json`, `montar.py`.
+  Saída: `saida/erp-recibo-ou-cupom-fiscal.mp4` (1080p) e `-leve.mp4` (720p).
+- Roteiro: abertura → emissão desligada (aviso "Não Fiscal", PIX sai recibo direto) → gerente/dono liga em Fiscal → Configuração
+  Fiscal → emissão ligada (aviso verde; PIX/dinheiro perguntam, Enter confirma) → as três regras em Configurações → aba "Cupom e
+  recibo" → cartão e CPF na nota emitem direto → padrão "Cupom Fiscal" (pergunta com o cupom destacado) → botões Auto/Recibo/Cupom
+  Fiscal e os dois papéis lado a lado → lembretes (Sefaz fora do ar não trava a venda; liga/desliga a qualquer momento; regra por loja).
+- Telas de um ERP descartável (`ambiente/ambiente.sh subir|apagar`: rede interna `nfv-net`, banco novo com o seed demo, emissor de
+  notas de mentira `ambiente/focus-falsa.php` no lugar da Focus, `captura/zerar.sh` volta ao ponto de partida). Loja, produtos e
+  cliente fictícios (`dados-video.php`). **Nenhuma nota real, nenhum dado de cliente.**
+- O envio ao cliente é do Dennis.
