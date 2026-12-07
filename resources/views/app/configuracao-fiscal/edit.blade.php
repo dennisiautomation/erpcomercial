@@ -6,6 +6,46 @@
 <x-erp.page-header title="Configuração Fiscal" icon="gear">
 </x-erp.page-header>
 
+@php
+    $podeEditarFiscal = \App\Http\Middleware\CheckPermission::canUser(auth()->user(), 'configuracoes_fiscais', 'editar');
+    $lojaAtualFiscal = \App\Models\Unidade::withoutGlobalScopes()->find(session('unidade_id'));
+    $prontaParaLigar = $config->focus_empresa_id && $config->certificado_cnpj
+        && (! $config->certificado_validade || ! $config->certificado_validade->isPast())
+        && (! $config->emite_nfce || ($config->csc_nfce && $config->csc_id_nfce));
+@endphp
+
+{{-- Liga/desliga a emissão da loja (07/12/2026) — o gerente só tem esta parte da tela. --}}
+<div class="erp-card mb-4 border {{ $config->emissao_fiscal_ativa ? 'border-success' : '' }}">
+    <div class="card-body d-flex flex-wrap align-items-center gap-3">
+        <i class="bi bi-receipt fs-2 {{ $config->emissao_fiscal_ativa ? 'text-success' : 'text-muted' }}" aria-hidden="true"></i>
+        <div class="flex-grow-1">
+            <div class="small text-muted">Loja: <strong>{{ $lojaAtualFiscal?->nome ?? '—' }}</strong> · para outra loja, troque a loja no topo do sistema</div>
+            @if($config->emissao_fiscal_ativa)
+                <div class="fs-5 fw-bold text-success">Emissão de nota fiscal LIGADA</div>
+                <div class="small">Quando o cupom sai é escolhido em Configurações → "Recibo ou Cupom Fiscal na Finalização da Venda".</div>
+            @else
+                <div class="fs-5 fw-bold">Emissão de nota fiscal DESLIGADA</div>
+                <div class="small">{{ $prontaParaLigar ? 'Loja pronta: as vendas saem só com recibo até ligar.' : 'Falta configurar esta loja (certificado/CSC) — fale com o dono ou com a IA365.' }}</div>
+            @endif
+        </div>
+        @if(\App\Http\Middleware\CheckPermission::canUser(auth()->user(), 'configuracoes_fiscais', 'ligar'))
+            <form method="POST" action="{{ route('app.configuracao-fiscal.emissao') }}"
+                  data-confirm="{{ $config->emissao_fiscal_ativa ? 'Desligar a emissão de nota fiscal nesta loja?' : 'Ligar a emissão de nota fiscal nesta loja?' }}">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="ligar" value="{{ $config->emissao_fiscal_ativa ? 0 : 1 }}">
+                @if($config->emissao_fiscal_ativa)
+                    <button type="submit" class="btn btn-outline-danger btn-toque"><i class="bi bi-power me-1"></i>Desligar emissão nesta loja</button>
+                @else
+                    <button type="submit" class="btn btn-success btn-toque" @disabled(! $prontaParaLigar)><i class="bi bi-power me-1"></i>Ligar emissão nesta loja</button>
+                @endif
+            </form>
+        @endif
+    </div>
+</div>
+
+@if($podeEditarFiscal)
+
 @if(($lojasMesmoCnpj ?? collect())->isNotEmpty())
     <div class="alert alert-info d-flex align-items-start gap-2 mb-4">
         <i class="bi bi-diagram-3 mt-1"></i>
@@ -958,8 +998,10 @@
         <input type="hidden" name="unidade_id" value="{{ $config->unidade_id }}">
     </form>
 @endif
+@endif {{-- $podeEditarFiscal --}}
 @endsection
 
+@if($podeEditarFiscal ?? true)
 @push('scripts')
 <script>
 // Auto-preencher Responsável Técnico com dados do usuário logado
@@ -1117,3 +1159,4 @@ updatePdvCards();
 .cursor-pointer { cursor: pointer; }
 </style>
 @endpush
+@endif

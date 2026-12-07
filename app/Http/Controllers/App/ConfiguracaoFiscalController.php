@@ -389,6 +389,57 @@ class ConfiguracaoFiscalController extends Controller
     /*  Testar conexao com Focus NFe                                       */
     /* ------------------------------------------------------------------ */
 
+    /**
+     * Liga ou desliga a emissão fiscal da loja atual (07/12/2026). Única ação do gerente
+     * nesta tela: não mexe em certificado, CSC, série, ambiente nem regime. Para LIGAR,
+     * a loja precisa já estar configurada (empresa na Focus, certificado e CSC) — quem
+     * configura é o dono ou a IA365.
+     */
+    public function alternarEmissao(Request $request)
+    {
+        $request->validate(['ligar' => 'required|boolean']);
+        $ligar = $request->boolean('ligar');
+
+        $config = ConfiguracaoFiscal::withoutGlobalScopes()
+            ->where('empresa_id', session('empresa_id'))
+            ->where('unidade_id', session('unidade_id'))
+            ->first();
+
+        if (! $config) {
+            return back()->with('error', 'Esta loja ainda não tem a parte fiscal configurada. Fale com o dono ou com a IA365.');
+        }
+
+        if ($ligar) {
+            $falta = [];
+            if (! $config->focus_empresa_id) {
+                $falta[] = 'cadastro na Focus NFe';
+            }
+            if (! $config->certificado_cnpj || ($config->certificado_validade && $config->certificado_validade->isPast())) {
+                $falta[] = 'certificado digital válido';
+            }
+            if ($config->emite_nfce && (! $config->csc_nfce || ! $config->csc_id_nfce)) {
+                $falta[] = 'CSC da SEFAZ';
+            }
+            if ($falta) {
+                return back()->with('error', 'Não dá para ligar ainda: falta ' . implode(', ', $falta)
+                    . '. Fale com o dono ou com a IA365.');
+            }
+        }
+
+        $config->emissao_fiscal_ativa = $ligar;
+        $config->save();
+
+        Log::info('[ConfigFiscal] emissão ' . ($ligar ? 'ligada' : 'desligada'), [
+            'empresa_id' => $config->empresa_id,
+            'unidade_id' => $config->unidade_id,
+            'user_id' => auth()->id(),
+        ]);
+
+        return redirect()->route('app.configuracao-fiscal.edit')->with('success', $ligar
+            ? 'Emissão de nota fiscal LIGADA nesta loja. Escolha quando o cupom sai em Configurações → "Recibo ou Cupom Fiscal".'
+            : 'Emissão de nota fiscal DESLIGADA nesta loja. As vendas saem só com recibo.');
+    }
+
     public function testarConexao(Request $request)
     {
         $request->validate([

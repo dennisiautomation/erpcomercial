@@ -143,9 +143,13 @@ class CheckPermission
         // emissão da loja inteira e é a IA365 que configura. Antes compartilhava o
         // módulo 'configuracoes' — liberar aquele para o gerente entregaria isto
         // junto, calado.
+        // 'ligar' (07/12/2026, MISS MERLINDA): o GERENTE só liga/desliga a emissão da loja
+        // em que está — rota própria (configuracao-fiscal.emissao). Certificado, CSC,
+        // série, ambiente e regime continuam só com dono/IA365 (ele não tem 'editar').
         'configuracoes_fiscais' => [
-            'admin' => ['ver', 'criar', 'editar', 'excluir'],
-            'dono' => ['ver', 'criar', 'editar'],
+            'admin' => ['ver', 'criar', 'editar', 'excluir', 'ligar'],
+            'dono' => ['ver', 'criar', 'editar', 'ligar'],
+            'gerente' => ['ver', 'ligar'],
         ],
         // Tokens da API de integração: leem a empresa INTEIRA, todas as lojas,
         // sem passar pelo escopo de unidade. Mesmo motivo do split acima.

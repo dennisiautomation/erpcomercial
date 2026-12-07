@@ -12188,3 +12188,17 @@ Backup: `/home/ubuntu/erp-backups/pre-ncm-merlinda-20261207/` (`produtos-empresa
 - **2ª correção do Dennis (07/12):** fiscal DESLIGADO também em Caxias (24) e Riverside (25) → `emissao_fiscal_ativa=0` nas **6**
   configs (ambiente segue `producao`, tudo configurado). Nenhuma NFC-e emitida. ⚠️ O gerente (Marcelo, perfil `gerente`) edita
   as regras da loja (`configuracoes`) mas **não** tem `configuracoes_fiscais` — religar a emissão é com o dono (Michel) ou a IA365.
+
+### Gerente liga/desliga a emissão da loja (07/12/2026, pedido do Dennis: "libera para gerente alterar isso") — EM PRODUÇÃO
+- Ação nova **`ligar`** no módulo `configuracoes_fiscais` (`CheckPermission::PERMISSIONS`): admin e dono têm; **gerente tem só
+  `ver` + `ligar`** (sem `editar` — certificado, CSC, série, ambiente e regime continuam com dono/IA365).
+- Rota própria `PUT app/configuracao-fiscal/emissao` (`app.configuracao-fiscal.emissao`, `ConfiguracaoFiscalController::alternarEmissao`),
+  **fora do grupo** da Configuração Fiscal — o grupo deriva `editar` do PUT e barraria o gerente. Mexe só em
+  `emissao_fiscal_ativa` da loja da sessão; para LIGAR exige empresa na Focus + certificado válido + CSC (se emite NFC-e).
+- Tela (Fiscal → Configuração Fiscal): cartão no topo com a loja atual, "Emissão LIGADA/DESLIGADA" e o botão
+  "Ligar/Desligar emissão nesta loja" (com confirmação). Quem não tem `editar` vê **só** esse cartão (o resto da página e os
+  scripts ficam dentro de `@if($podeEditarFiscal)`).
+- Teste como o Marcelo (user 18, gerente das 6 lojas da MISS MERLINDA), requisições reais dentro de transação desfeita:
+  11 ✅ / 0 ❌ — abre a tela (200), vê o botão e não vê CSC/certificado, formulário completo dá 403, liga e desliga Caxias,
+  ambiente segue produção, dono com tela completa, vendedor sem `ligar`; as 6 lojas seguiram desligadas.
+- Backup/rollback: `/home/ubuntu/erp-backups/pre-gerente-liga-fiscal-20261207/arquivos/` (4 arquivos) → `route:cache` + `view:cache` + USR2.

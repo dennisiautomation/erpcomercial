@@ -899,6 +899,11 @@ Route::middleware(['auth', 'suspensao', 'unidade', \App\Http\Middleware\Restring
         Route::get('/sefaz-status', [App\ConfiguracaoFiscalController::class, 'statusSefaz'])->name('sefaz-status');
         Route::put('/regime', [App\ConfiguracaoFiscalController::class, 'atualizarRegime'])->name('regime');
     });
+    // Liga/desliga a emissão da loja atual (07/12/2026): ação 'ligar' — o gerente tem só esta.
+    // Fora do grupo de propósito: o grupo deriva 'editar' do PUT e barraria o gerente.
+    Route::put('configuracao-fiscal/emissao', [App\ConfiguracaoFiscalController::class, 'alternarEmissao'])
+        ->middleware(['permission:configuracoes_fiscais,ligar', 'plano:fiscal'])
+        ->name('configuracao-fiscal.emissao');
 
     /* ------ NFes Recebidas (Manifestação do Destinatário) ------ */
     Route::prefix('nfes-recebidas')->name('nfes-recebidas.')
