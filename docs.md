@@ -12202,3 +12202,34 @@ Backup: `/home/ubuntu/erp-backups/pre-ncm-merlinda-20261207/` (`produtos-empresa
   11 ✅ / 0 ❌ — abre a tela (200), vê o botão e não vê CSC/certificado, formulário completo dá 403, liga e desliga Caxias,
   ambiente segue produção, dono com tela completa, vendedor sem `ligar`; as 6 lojas seguiram desligadas.
 - Backup/rollback: `/home/ubuntu/erp-backups/pre-gerente-liga-fiscal-20261207/arquivos/` (4 arquivos) → `route:cache` + `view:cache` + USR2.
+
+### PROVA EM PRODUÇÃO: as 5 empresas emitem — 245/781 eram só da homologação (07/12/2026 14:15 BRT, ordem do Dennis: "sim, na série 2")
+O Dennis desconfiou do diagnóstico ("essas empresas já emitiam antes, tem algo errado no que estamos fazendo"). Estava certo:
+**os erros 245 (Dirceu, Dom Severino) e 781 (Timon) só existem no ambiente de HOMOLOGAÇÃO da SEFAZ** (SVRS, PI e MA). O erro
+nosso foi tratar a recusa do teste como bloqueio e pedir ao contador para "verificar o credenciamento".
+- Reproduzido de novo na homologação às 13:52 (mesmos 245/781; CNPJ, IE, UF e CRT enviados conferem com certificado e planilha).
+- **Teste real em produção, uma NFC-e de R$ 1,00 por empresa Focus, na SÉRIE 2 nº 1, cancelada em seguida** (a série 1 e a
+  numeração das lojas não foram usadas; ERP intocado: fiscal segue DESLIGADO nas 6, `notas_fiscais` da empresa 4 vazia):
+
+| Loja | Resultado | Chave (série 2, nº 1 — CANCELADA) |
+|---|---|---|
+| Dirceu/Matriz (238962) | 100 autorizada → 135 cancelada | 22261258145288000172650020000000011492548415 |
+| Caxias (252656) | 100 → 135 | 21261258145288000253650020000000011737120736 |
+| Riverside (252732) | 100 → 135 | 22261243499681000278650020000000011737742266 |
+| Timon (246932) | 100 → 135 | 21261243499681000197650020000000011614851385 |
+| Dom Severino (253301) | 100 → 135 | 22261266406094000101650020000000011582014697 |
+
+- Fica provado em produção: credenciamento NFC-e, certificado (inclusive o da matriz/Riverside usado na filial) e CSC de cada CNPJ.
+  **Não fica provado:** a numeração da série 1 (continua dependendo da "última NFC-e" informada e da série que o sistema antigo usava).
+- **Dom Severino: próximo número de produção na Focus estava 1; corrigido para 72** (contador informou a última = 71).
+  Estado final na Focus (série 1): Dirceu/Matriz 280, Caxias 1, Riverside 157, Timon 240, Dom Severino 72.
+- Como foi feito (refs `prova-prod-u{loja}-…`): `PUT /v2/empresas/{id}` com `serie_nfce_producao=2`, `proximo_numero_nfce_producao=1`
+  e contingência offline desligada → `POST /v2/nfce` com o token de produção → `DELETE /v2/nfce/{ref}` → `PUT` de volta
+  (série 1, próximo número, contingência ligada). Cópia de antes: `/home/ubuntu/erp-backups/pre-teste-producao-merlinda-20261207/focus-<id>.json`.
+- ⚠️ **Armadilhas aprendidas:** (1) homologação da SEFAZ não diz nada sobre o cadastro de produção — Caxias nunca tinha emitido e
+  passava; Dirceu com 279 notas era recusada. Recusa 245/781 em homologação se confere com UMA nota real em série separada, não com o contador.
+  (2) A Focus **ignora o campo `serie` no corpo da NFC-e**: a série é a do cadastro da empresa (`serie_nfce_producao`), tem de trocar lá.
+  (3) O `PUT /v2/empresas/{id}` é parcial (só muda os campos enviados). (4) Não existe "nota feita para ser recusada" confiável:
+  a homologação SVRS **autorizou** NFC-e com pagamento menor que o total.
+- Planilha corrigida para o contador: `/home/ubuntu/entregas/miss-merlinda/miss-merlinda-fiscal-lojas-07dez-v2.xlsx` (a 1ª versão dizia "verificar na SEFAZ").
+- Segue pendente: confirmar a série de cada loja, endereço de Timon e o dia em que cada loja deixa o sistema antigo e liga o fiscal (o gerente liga pelo botão).
