@@ -12139,6 +12139,8 @@ Focus atualizada (nome, IE, endereço, CSC produção+homologação, série 1, p
 - ✅ Caxias e Riverside: **autorizadas** (nº 1 série 1 de homologação).
 - ⚠️ Dirceu e Dom Severino: 245 "CNPJ Emitente nao cadastrado"; Timon: 781 "Emissor nao habilitado" — cadastro da base de
   **homologação** da SEFAZ (PI/MA), não do ERP: a assinatura (certificado) é validada antes e passou. Timon já emite em produção (última 239).
+  ➡️ **Superado no mesmo dia:** as 5 empresas autorizaram em PRODUÇÃO (ver "PROVA EM PRODUÇÃO" e "Fechamento" no fim desta seção).
+  Não existe pendência de credenciamento com o contador.
 
 ### Falta para produção
 1. Confirmar com o contador a **série** das NFC-e de cada loja (foi assumida a 1) e a última NFC-e da Dom Severino.
@@ -12184,6 +12186,7 @@ Backup: `/home/ubuntu/erp-backups/pre-ncm-merlinda-20261207/` (`produtos-empresa
   **Caxias (24) e Riverside (25)**: `ambiente=producao`, `emissao_fiscal_ativa=1`. **Dirceu (27), Matriz (11), Dom Severino (26)
   e Timon (20)**: `emissao_fiscal_ativa=0` (fiscal DESLIGADO; ambiente segue `producao`, certificado/CSC/numeração mantidos) até
   o contador resolver o credenciamento na SEFAZ (245/781). Para religar: Configuração Fiscal da loja → "Emissão fiscal ativa".
+  ➡️ **Superado:** o 245/781 era só da homologação; as 6 lojas estão prontas (ver "PROVA EM PRODUÇÃO" abaixo).
   Planilha entregue ao contador: `/home/ubuntu/entregas/miss-merlinda/miss-merlinda-fiscal-lojas-07dez.xlsx`.
 - **2ª correção do Dennis (07/12):** fiscal DESLIGADO também em Caxias (24) e Riverside (25) → `emissao_fiscal_ativa=0` nas **6**
   configs (ambiente segue `producao`, tudo configurado). Nenhuma NFC-e emitida. ⚠️ O gerente (Marcelo, perfil `gerente`) edita
@@ -12233,3 +12236,36 @@ nosso foi tratar a recusa do teste como bloqueio e pedir ao contador para "verif
   a homologação SVRS **autorizou** NFC-e com pagamento menor que o total.
 - Planilha corrigida para o contador: `/home/ubuntu/entregas/miss-merlinda/miss-merlinda-fiscal-lojas-07dez-v2.xlsx` (a 1ª versão dizia "verificar na SEFAZ").
 - Segue pendente: confirmar a série de cada loja, endereço de Timon e o dia em que cada loja deixa o sistema antigo e liga o fiscal (o gerente liga pelo botão).
+
+### Fechamento de 07/12/2026 — MISS MERLINDA: as 6 lojas PRONTAS, fiscal DESLIGADO aguardando o gerente ligar
+**Estado em produção (conferido 07/12 à tarde):**
+
+| Loja (unidade) | Focus | Ambiente | Série / próxima NFC-e | Prova em produção | Emissão |
+|---|---|---|---|---|---|
+| LOJA DIRCEU (27) + Matriz (11) | 238962 | produção | 1 / 280 | ✅ autorizada | DESLIGADA |
+| LOJA CAXIAS (24) | 252656 | produção | 1 / 1 | ✅ autorizada | DESLIGADA |
+| LOJA RIVERSIDE (25) | 252732 | produção | 1 / 157 | ✅ autorizada | DESLIGADA |
+| Miss Merlinda Timon (20) | 246932 | produção | 1 / 240 | ✅ autorizada | DESLIGADA |
+| LOJA DOM SEVERINO (26) | 253301 | produção | 1 / 72 | ✅ autorizada | DESLIGADA |
+
+- **Quem liga:** o gerente (Marcelo), loja por loja — entra na loja → Fiscal → Configuração Fiscal → "Ligar emissão nesta loja".
+  Depois escolhe quando o cupom sai em Configurações → "Recibo ou Cupom Fiscal na Finalização da Venda" (cartão automático,
+  CPF na nota, padrão recibo ou cupom). As três regras seguem desligadas nas 6 lojas.
+- ⚠️ **Só ligar a loja quando ela parar de emitir pelo sistema antigo:** o ERP continua a numeração da série 1 de onde o antigo
+  parou (280/1/157/240/72). Os dois emitindo ao mesmo tempo repetem número e a SEFAZ recusa (duplicidade). Se a loja emitir
+  mais notas no antigo antes da virada, acertar o próximo número na Focus (`PUT /v2/empresas/{id}` com `proximo_numero_nfce_producao`).
+- **Na SEFAZ ficou** uma NFC-e nº 1 da **série 2**, cancelada, em cada um dos 5 CNPJs (chaves na tabela da prova, acima). O
+  contador precisa saber; a série 2 não é usada pelo ERP.
+- **Planilha para o contador (corrigida):** `/home/ubuntu/entregas/miss-merlinda/miss-merlinda-fiscal-lojas-07dez-v2.xlsx`
+  (6 lojas aprovadas em produção + chaves das notas de teste). A 1ª versão (`…-07dez.xlsx`, a que foi ao contador) dizia
+  "verificar na SEFAZ antes de ligar" para Dirceu, Dom Severino e Timon — **está errada**, vale a v2.
+- **Mensagem para o Marcelo:** o Dennis envia por fora (regra: a IA365 não manda mensagem a cliente). O texto atualizado
+  diz: 6 lojas ✅ testadas e aprovadas na SEFAZ; o erro de Dirceu/Dom Severino/Timon era só do ambiente de teste; fiscal
+  desligado em todas; como ligar (botão acima); ligar só quando a loja largar o sistema antigo; como escolher as regras de emissão.
+- **Código:** produção = `main` = GitHub. Conferência arquivo por arquivo do contêiner `erp-com-app` contra a `main`
+  (app, resources, routes, config, migrations, public/js, public/css): 929 arquivos, **0 diferentes** (só não está no contêiner
+  `resources/loja-modelos/stilovinte/origem-logo.jpg`, que é fonte do logotipo e não roda). Nada de código mudou nesta rodada.
+- **Pendências (do cliente/contador, não do sistema):** confirmar a série que cada loja usava no sistema antigo (assumida a 1);
+  endereço de Timon (ERP: Av. Piauí 700, Centro × cartão CNPJ: Av. Presidente Médici 1906, Formosa); NCM de Dondoca, aerolook,
+  kit viagem, tape 15 e tape 25; renovar o certificado da MISS MERLINDA (Dirceu/Matriz/Caxias) antes de **20/01/2027**.
+- **Pendência nossa:** o ERP converter sozinho o .pfx antigo (RC2/3DES) no upload.
