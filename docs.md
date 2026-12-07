@@ -12313,7 +12313,7 @@ fiscal aponta para a Focus 235729 (CNPJ 25.105.231, token, CSC e certificado das
 03/11 e nenhuma nota. Os 4 webhooks do CNPJ das PRIME estão registrados na config DELA (as lojas 10/15/16 têm 0) — religar a loja 17 à
 Focus 235712 exige mover esses webhooks antes. Fica para decidir com o Pedro de qual CNPJ a loja é.
 
-**Pendências de sistema (código, não feito):**
+**Pendências de sistema (código — feito na branch `serie-focus-07dez`, ver a seção seguinte; ainda NÃO em produção):**
 - A tela de Configuração Fiscal gravar série e próximo número de NF-e/NFC-e **na Focus** e replicar para as lojas do mesmo CNPJ
   (hoje dá para duas lojas do mesmo CNPJ ficarem com séries diferentes no ERP, e nenhuma vale).
 - Guardar o detalhe do "Erro na validação do Schema XML" (a Focus devolve a lista de erros; o ERP grava só o título).
@@ -12323,3 +12323,60 @@ Focus 235712 exige mover esses webhooks antes. Fica para decidir com o Pedro de 
   (`serie_nfe_producao`, `proximo_numero_nfe_producao`). Vale também para a NFC-e (armadilha 30 e a prova da MISS MERLINDA).
 - **151. A chave dentro da rejeição 539 é a da nota QUE JÁ EXISTE** — posições 3–6 = ano/mês, 23–25 = série, 26–34 = número. Ela diz em
   que série/número a Focus realmente enviou e de quando é a nota antiga; ler a chave antes de qualquer hipótese.
+
+## Configuração Fiscal grava série e próximo número NA FOCUS, para todas as lojas do mesmo CNPJ (07/12/2026) — branch `serie-focus-07dez`, NÃO em produção (aguarda OK do Dennis)
+
+**Pedido do Dennis:** depois do caso da STILO (seção acima), "conserte o que precisa consertar".
+
+**O que muda para quem usa (tela Fiscal → Configuração, cartões NF-e e NFC-e):**
+- O campo **Série** abre com a série que está **valendo na Focus** (não com a cópia do banco) e ao lado aparece **"Próxima nota (nº)"**.
+- Embaixo, o aviso "**Valendo na SEFAZ agora (produção|homologação):** NF-e série X, próxima nota nº N." Se o cadastro local tinha outra
+  série, o aviso fica amarelo e diz qual estava gravada e que ela não tinha sido enviada.
+- Ao salvar, a série e o número **vão para a Focus** (`PUT /v2/empresas/{id}`, só os campos que mudaram) e a série é copiada para as
+  outras lojas do **mesmo CNPJ** (mesma empresa na Focus, mesmo ambiente). A mensagem de sucesso diz o que foi gravado e para quais lojas.
+- Trocou a série e não mexeu no número → começa no **nº 1**. Série já usada em outro sistema → a pessoa digita o último emitido + 1.
+
+**Regras (todas em `App\Services\FocusNFe\NumeracaoFocus`):**
+- `ler($config)` → série/próximo de NF-e e NFC-e do ambiente da config (`serie_{tipo}_{ambiente}`, `proximo_numero_{tipo}_{ambiente}`); `null` se a
+  loja não tem empresa na Focus ou a leitura falhou (a tela abre igual, com um aviso de que a série não pôde ser lida).
+- `mudancas($tela)` → só manda o que a pessoa **mudou em relação ao que a tela leu** (campos ocultos `serie_{tipo}_lida`, `proximo_numero_{tipo}_lido`).
+  Salvar sem mexer **não toca na Focus** — o número lido pode estar velho (outra loja emitiu enquanto a tela estava aberta) e regravar um
+  número velho geraria duplicidade. Sem leitura, nada é enviado.
+- Ambiente trocado no mesmo salvamento → **nada** de série/número é enviado (os campos lidos eram do outro ambiente); a tela avisa para abrir de novo.
+- `gravar()` com a Focus recusando → a configuração salva normalmente e a tela mostra aviso "A série/numeração NÃO foi gravada na Focus (…)".
+- `replicarNasIrmas()` → mesmas `empresa_id` + `focus_empresa_id` + `ambiente`. Loja do mesmo CNPJ em outro ambiente não recebe.
+- Só vale com token master (modelo revenda), emissão fiscal ligada e `focus_empresa_id` preenchido; fora disso a tela é a de antes.
+
+**Detalhe do erro de Schema (segunda pendência):** `FocusNFeClient::detalheErros($data)` transforma o `erros` da resposta da Focus
+(campo + mensagem) em texto, e `NFeService`/`NFCeService` colam isso depois da mensagem principal em `notas_fiscais.focus_mensagem`
+(até 8 itens, 3.000 caracteres). Antes ficava só "Erro na validação do Schema XML, verifique o detalhamento dos erros".
+
+**Arquivos:** `app/Services/FocusNFe/NumeracaoFocus.php` (novo), `FocusNFeClient.php`, `NFeService.php`, `NFCeService.php`,
+`app/Http/Controllers/App/ConfiguracaoFiscalController.php` (`edit` lê, `update` grava), `resources/views/app/configuracao-fiscal/edit.blade.php`
+e `_numeracao.blade.php` (novo). Sem migration, sem `.env`, sem rota nova.
+
+**Testes (ambiente isolado `sf-suite-*`, vendor da `composer.lock`):**
+- `tests/Feature/Fiscal/NumeracaoFocusTest.php` (15, novo) + 1 em `NFeServiceTest` + 1 em `NFCeServiceTest`.
+- ANTES (código da main + testes novos): 13 ❌ / 20 ✅. DEPOIS: 39 ✅ nos 4 arquivos fiscais vizinhos.
+- Suíte completa: **614 ✅ / 2 ❌** (os 2 antigos: PdvTest "caixa fechamento calculates correctly" e LoginTest "oito senhas erradas…").
+  `CertificadoDigitalTest` "upload falha com cnpj divergente" esperava o texto de antes do commit `23392b1` — expectativa acertada.
+- Navegador (tela renderizada com Focus simulada, computador 1366 e celular 390): 25 ✅ — valores iniciais, aviso, lojas do mesmo CNPJ,
+  série trocada → nº 1, série de volta → nº lido, número digitado à mão preservado, sem arrastar para o lado, sem erro de JavaScript.
+- Blade compilado + `php -l` nas duas views e em todo PHP alterado: sem erro.
+
+**Antes de subir — conferido em produção (só leitura, 07/12):** em toda config com empresa na Focus, a série do ERP já bate com a da Focus,
+**menos a loja 17 da STILO** (ERP série 1 × Focus 235729 série 12 — é a loja cruzada da seção acima). Então a subida não troca a série de
+ninguém; na loja 17 a tela vai abrir mostrando a série 12 com o aviso amarelo, e só grava se alguém mexer.
+
+**NÃO testado:** gravação de verdade pela TELA em produção (o `PUT` foi provado à mão no caso da STILO; pela tela, só com a Focus simulada)
+e o ambiente de homologação da Focus (`*_homologacao`).
+
+**Subida (quando o Dennis der OK):** 7 arquivos de código (5 PHP + 2 Blade), sem migration. `docker tag` da imagem no ar como
+`pre-serie-focus-<data>` antes; conferir cada arquivo contra o do contêiner (`diff`) antes de copiar; depois `view:cache` + `kill -USR2` no
+php-fpm + `queue:restart` (o `NFeService` roda também na fila).
+
+- **152. Nunca regravar na Focus o "próximo número" que a tela leu** — entre abrir a tela e salvar, outra loja do mesmo CNPJ pode ter emitido;
+  mandar de volta o número lido faz a Focus repetir numeração (539). `NumeracaoFocus::mudancas` só envia número quando a pessoa digitou outro
+  ou quando a série mudou.
+- **153. A série lida na tela é do AMBIENTE da config** — homologação e produção têm série e sequência separadas na Focus. Mudou o ambiente,
+  os valores lidos não servem: não enviar e pedir para abrir a tela de novo.

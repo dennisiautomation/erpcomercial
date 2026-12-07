@@ -8,6 +8,7 @@ use App\Models\ConfiguracaoFiscal;
 use App\Models\Empresa;
 use App\Services\FocusNFe\CertificadoDigitalService;
 use App\Services\FocusNFe\FocusEmpresaService;
+use App\Services\FocusNFe\NumeracaoFocus;
 use App\Services\FocusNFe\FocusNFeClient;
 use App\Services\FocusNFe\SefazStatusService;
 use Illuminate\Http\Request;
@@ -60,13 +61,29 @@ class ConfiguracaoFiscalController extends Controller
                 ->filter();
         }
 
+        // Série e próximo número de NF-e/NFC-e valem pelo cadastro da empresa na Focus
+        // (por CNPJ), não pelo que está gravado aqui: a tela mostra e edita o que vale lá.
+        // Focus fora do ar = null: a tela mostra só a série local e o Salvar não mexe na Focus.
+        $numeracaoFocus = null;
+        if ($modoRevenda && $config->focus_empresa_id) {
+            try {
+                $numeracaoFocus = NumeracaoFocus::make()->ler($config);
+            } catch (\Throwable $e) {
+                Log::warning('[ConfigFiscal] não foi possível ler série/numeração na Focus', [
+                    'config_id' => $config->id,
+                    'erro' => $e->getMessage(),
+                ]);
+            }
+        }
+
         return view('app.configuracao-fiscal.edit', compact(
             'config',
             'ufSefaz',
             'modoRevenda',
             'gerenciadaPelaFocus',
             'checklist',
-            'lojasMesmoCnpj'
+            'lojasMesmoCnpj',
+            'numeracaoFocus'
         ));
     }
 
@@ -202,6 +219,15 @@ class ConfiguracaoFiscalController extends Controller
                 'serie_nfe'            => 'nullable|integer|min:1|max:999',
                 'serie_nfce'           => 'nullable|integer|min:1|max:999',
                 'serie_nfse'           => 'nullable|string|max:10',
+                // Série/próximo número que valem na Focus (ver NumeracaoFocus). "lida/lido" =
+                // o que a Focus tinha quando a tela abriu; não são gravados no banco.
+                'proximo_numero_nfe'       => 'nullable|integer|min:1|max:999999999',
+                'proximo_numero_nfce'      => 'nullable|integer|min:1|max:999999999',
+                'serie_nfe_lida'           => 'nullable|integer',
+                'serie_nfce_lida'          => 'nullable|integer',
+                'proximo_numero_nfe_lido'  => 'nullable|integer',
+                'proximo_numero_nfce_lido' => 'nullable|integer',
+                'numeracao_ambiente'       => 'nullable|in:homologacao,producao',
                 'csc_nfce'             => 'nullable|string|max:255',
                 'csc_id_nfce'          => 'nullable|string|max:10',
                 'nfse_item_lista_servico'     => 'nullable|string|max:10',
@@ -279,7 +305,28 @@ class ConfiguracaoFiscalController extends Controller
         // Re-sincroniza session com os valores confiáveis, evita repetir o bug
         session(['empresa_id' => $empresaId, 'unidade_id' => $unidadeId]);
 
-        $data = collect($validated)->except(['empresa_id', 'unidade_id'])->toArray();
+        // O que a tela mandou sobre série/numeração da Focus sai do que vai para o banco.
+        $camposNumeracao = [
+            'proximo_numero_nfe', 'proximo_numero_nfce', 'serie_nfe_lida', 'serie_nfce_lida',
+            'proximo_numero_nfe_lido', 'proximo_numero_nfce_lido', 'numeracao_ambiente',
+        ];
+        $telaNumeracao = [
+            'nfe' => [
+                'serie' => $validated['serie_nfe'] ?? null,
+                'proximo' => $validated['proximo_numero_nfe'] ?? null,
+                'serie_lida' => $validated['serie_nfe_lida'] ?? null,
+                'proximo_lido' => $validated['proximo_numero_nfe_lido'] ?? null,
+            ],
+            'nfce' => [
+                'serie' => $validated['serie_nfce'] ?? null,
+                'proximo' => $validated['proximo_numero_nfce'] ?? null,
+                'serie_lida' => $validated['serie_nfce_lida'] ?? null,
+                'proximo_lido' => $validated['proximo_numero_nfce_lido'] ?? null,
+            ],
+        ];
+        $ambienteDaLeitura = $validated['numeracao_ambiente'] ?? null;
+
+        $data = collect($validated)->except(array_merge(['empresa_id', 'unidade_id'], $camposNumeracao))->toArray();
 
         // Find via DB::table (0 scopes, 0 events, comparação raw)
         $configId = \Illuminate\Support\Facades\DB::table('configuracoes_fiscais')
@@ -313,6 +360,7 @@ class ConfiguracaoFiscalController extends Controller
 
         // Auto-sincronização com Focus quando há master token + empresa já provisionada
         $msgExtra = '';
+        $avisoNumeracao = null;
         if (FocusNFeClient::masterDisponivel() && $config->focus_empresa_id) {
             $mudouHabilita = $flagsAntes && (
                 $flagsAntes['emite_nfe'] !== (bool) $config->emite_nfe
@@ -364,6 +412,41 @@ class ConfiguracaoFiscalController extends Controller
                     $msgExtra = ' (Configuração salva, mas falhou ao sincronizar com Focus: ' . $e->getMessage() . ')';
                 }
             }
+
+            // Série e próximo número: valem pelo cadastro da empresa na Focus, por CNPJ.
+            // Só muda lá o que a pessoa mudou na tela (NumeracaoFocus::mudancas) e só se a
+            // tela leu a Focus no MESMO ambiente em que a loja ficou depois de salvar.
+            if ($emissaoAtiva && $ambienteDaLeitura !== null) {
+                if ($ambienteDaLeitura !== NumeracaoFocus::ambiente($config)) {
+                    $msgExtra .= ' O ambiente mudou: a série e o próximo número não foram alterados na Focus — abra a tela de novo para conferir os do novo ambiente.';
+                } elseif ($mudancas = NumeracaoFocus::mudancas($telaNumeracao)) {
+                    try {
+                        $numeracao = NumeracaoFocus::make();
+                        $numeracao->gravar($config, $mudancas);
+                        $irmas = $numeracao->replicarNasIrmas($config);
+
+                        $partes = [];
+                        foreach (['nfe' => 'NF-e', 'nfce' => 'NFC-e'] as $tipo => $rotulo) {
+                            if (! isset($mudancas[$tipo])) {
+                                continue;
+                            }
+                            $partes[] = $rotulo
+                                . (isset($mudancas[$tipo]['serie']) ? ' série ' . $mudancas[$tipo]['serie'] : '')
+                                . (isset($mudancas[$tipo]['proximo']) ? ', próxima nota nº ' . $mudancas[$tipo]['proximo'] : '');
+                        }
+                        $msgExtra .= ' Gravado na Focus: ' . implode('; ', $partes) . '.'
+                            . ($irmas ? ' Vale também para ' . implode(', ', $irmas) . ' (mesmo CNPJ).' : '');
+                    } catch (\Throwable $e) {
+                        Log::error('[ConfigFiscal] falha ao gravar série/numeração na Focus', [
+                            'config_id' => $config->id,
+                            'mudancas' => $mudancas,
+                            'erro' => $e->getMessage(),
+                        ]);
+                        $avisoNumeracao = 'A série/numeração NÃO foi gravada na Focus (' . $e->getMessage()
+                            . '). Continua valendo a anterior — confira os campos e salve de novo.';
+                    }
+                }
+            }
         } elseif (FocusNFeClient::masterDisponivel() && ! $config->focus_empresa_id) {
             // Ainda não criada na Focus — dispara o job para criar agora.
             \App\Jobs\ProvisionarEmpresaFocusJob::dispatch(
@@ -380,9 +463,11 @@ class ConfiguracaoFiscalController extends Controller
             $msgExtra = ' Provisionamento na Focus NFe em segundo plano.';
         }
 
-        return redirect()
+        $resposta = redirect()
             ->route('app.configuracao-fiscal.edit')
             ->with('success', 'Configuração fiscal salva com sucesso!' . $msgExtra);
+
+        return $avisoNumeracao ? $resposta->with('warning', $avisoNumeracao) : $resposta;
     }
 
     /* ------------------------------------------------------------------ */

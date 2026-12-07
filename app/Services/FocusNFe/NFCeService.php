@@ -77,7 +77,8 @@ class NFCeService
                     $nota->status = StatusNotaFiscal::Rejeitada;
                     $nota->focus_status = $data['status'] ?? 'erro';
                     // Rejeição da SEFAZ vem em mensagem_sefaz; status_sefaz é só o código (ex.: "539")
-                    $nota->focus_mensagem = $data['mensagem_sefaz'] ?? $data['mensagem'] ?? $data['status_sefaz'] ?? 'Erro ao emitir NFC-e';
+                    $nota->focus_mensagem = ($data['mensagem_sefaz'] ?? $data['mensagem'] ?? $data['status_sefaz'] ?? 'Erro ao emitir NFC-e')
+                        . FocusNFeClient::detalheErros(is_array($data) ? $data : []);
 
                     Log::warning('NFCe: NFC-e rejeitada', [
                         'ref' => $ref,

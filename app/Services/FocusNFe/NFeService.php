@@ -83,7 +83,8 @@ class NFeService
                 } else {
                     $nota->status = StatusNotaFiscal::Rejeitada;
                     $nota->focus_status = $data['status'] ?? 'erro';
-                    $nota->focus_mensagem = $data['mensagem'] ?? $data['status_sefaz'] ?? 'Erro ao emitir NF-e';
+                    $nota->focus_mensagem = ($data['mensagem'] ?? $data['status_sefaz'] ?? 'Erro ao emitir NF-e')
+                        . FocusNFeClient::detalheErros(is_array($data) ? $data : []);
 
                     Log::warning('NFe: NF-e rejeitada', [
                         'ref' => $ref,

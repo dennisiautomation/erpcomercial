@@ -164,6 +164,32 @@ class NFeServiceTest extends TestCase
     }
 
     /**
+     * STILO VINTE, venda 456091 (07/12/2026): a Focus recusou com "Erro na validação do Schema XML,
+     * verifique o detalhamento dos erros" e o ERP gravou só esse título — o detalhe (qual campo)
+     * vem em `erros` e se perdia, porque a Focus não guarda a nota recusada.
+     */
+    public function test_nfe_recusada_por_schema_guarda_o_detalhe_dos_erros(): void
+    {
+        Http::fake([
+            'homologacao.focusnfe.com.br/v2/nfe*' => Http::response([
+                'codigo'   => 'erro_validacao_schema',
+                'mensagem' => 'Erro na validação do Schema XML, verifique o detalhamento dos erros',
+                'erros'    => [
+                    ['mensagem' => "Element 'NCM': [facet 'pattern'] The value '6206' is not accepted.", 'campo' => 'items[0].codigo_ncm'],
+                    ['mensagem' => 'CEP do destinatário inválido', 'campo' => 'cep_destinatario'],
+                ],
+            ], 422),
+        ]);
+
+        $nota = $this->service->emitir($this->createVendaComItens(), $this->config);
+
+        $this->assertEquals(StatusNotaFiscal::Rejeitada, $nota->status);
+        $this->assertStringContainsString('Erro na validação do Schema XML', $nota->focus_mensagem);
+        $this->assertStringContainsString("items[0].codigo_ncm: Element 'NCM'", $nota->focus_mensagem);
+        $this->assertStringContainsString('cep_destinatario: CEP do destinatário inválido', $nota->focus_mensagem);
+    }
+
+    /**
      * DK venda 453613 (30/11/2026): 1ª NF-e para cliente COM inscrição estadual → rejeição 685
      * "Total do Valor Aproximado dos Tributos difere do somatório dos itens". Para contribuinte a
      * Focus não calcula o valor dos tributos por item; o total sozinho não pode ir.
