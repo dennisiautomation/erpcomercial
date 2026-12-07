@@ -12269,3 +12269,57 @@ nosso foi tratar a recusa do teste como bloqueio e pedir ao contador para "verif
   endereço de Timon (ERP: Av. Piauí 700, Centro × cartão CNPJ: Av. Presidente Médici 1906, Formosa); NCM de Dondoca, aerolook,
   kit viagem, tape 15 e tape 25; renovar o certificado da MISS MERLINDA (Dirceu/Matriz/Caxias) antes de **20/01/2027**.
 - **Pendência nossa:** o ERP converter sozinho o .pfx antigo (RC2/3DES) no upload.
+
+## STILO VINTE: NF-e rejeitada por duplicidade (539) — a série do ERP não chegava à Focus (07/12/2026) — só dado na Focus, NF-e reemitida e AUTORIZADA 16:45 BRT
+
+**Pedido do Dennis:** "analise o erro da nota 12 da Stilo Vinte" → "teste, encontre o erro, corrija, reemita e me avise". O "12" é a
+**série 12** de NF-e gravada na Configuração Fiscal das lojas PRIME.
+
+**O caso:** NF-e da venda 456091 (nº 5325, pedido, R$ 150,00), loja 10 "04 PRIME MATRIZ", CNPJ 25.105.231/0001-90.
+- 14:59 o ERP barrou (NCM inválido e CFOP não definido em dois produtos) — a loja corrigiu.
+- 15:05 nota 278: Focus "Erro na validação do Schema XML" (o detalhe não fica gravado). 15:32 o ERP barrou (endereço da cliente incompleto).
+- 15:36 nota 280: SEFAZ **539 "Duplicidade de NF-e, com diferença na Chave de Acesso"**
+  `[chNFe 22 2608 25105231000190 55 001 000000008 …]` → saiu na **série 1, nº 8**, que já existe na SEFAZ desde ago/2026 (outro sistema).
+
+**Causa:** quem define série e número da NF-e é o **cadastro da empresa na Focus** (`serie_nfe_producao`, `proximo_numero_nfe_producao`).
+O envio do ERP não leva `serie` nem `numero` (conferido montando o envio da venda sem enviar) e a tela de Configuração Fiscal grava
+`configuracoes_fiscais.serie_nfe` só no banco — esse valor vai apenas para a linha da nota. A Focus estava em série 1, próximo 9.
+
+**Lojas que dividem CNPJ (ponto levantado pelo Dennis):** a empresa 3 tem 8 lojas em 2 CNPJs, e cada CNPJ é UMA empresa na Focus —
+série e numeração são do CNPJ inteiro, não da loja.
+
+| Focus | CNPJ | Lojas | Série NF-e no ERP | Focus antes | Focus depois |
+|---|---|---|---|---|---|
+| 235729 | 25.105.231/0001-90 | 10 (04 PRIME MATRIZ), 15, 16 | 12 | série 1, próx. 9 | **série 12**, próx. 2 |
+| 235712 | 23.237.062/0001-17 | 9 (01 Matriz JS), 13, 14, 18 (OUTLET) | 23 | série 1, próx. 1 | **série 23**, próx. 1 |
+
+**Última NF-e emitida no sistema antigo — não foi possível ler:** os backups do ERP de antes da limpeza de 03/11 só têm NFC-e de teste
+da STILO (nenhuma NF-e); a STILO nunca teve NF-e autorizada pelo ERP; as "notas recebidas" da Focus têm 1 nota de fornecedor (25.105.231)
+e nenhuma (23.237.062); a leitura do Gestão Click foi bloqueada. A série foi então provada por emissão real, como em 05/11 com a NFC-e.
+
+**Feito (07/12 16:44–16:47 BRT):**
+1. Cópia do cadastro das duas empresas: `/home/ubuntu/erp-backups/pre-serie-nfe-stilo-20261207/focus-235729.json` e `focus-235712.json`.
+2. `PUT /v2/empresas/235729` `{"serie_nfe_producao":12,"proximo_numero_nfe_producao":1}` (o PUT é parcial; devolve 201; NFC-e intocada: série 3, próx. 17).
+3. Reemissão pelo mesmo caminho da tela (`NFeService::forUnidade(...)->emitir($venda, $config)`): **nota 281 AUTORIZADA — série 12, nº 1**,
+   chave `22261225105231000190550120000000011117085367`. Reconsultada 15 s depois (100 Autorizado o uso da NF-e); DANFE e XML baixam (HTTP 200).
+   A série 12 estava livre na SEFAZ. As notas 278 e 280 ficam como rejeitadas (histórico).
+4. `PUT /v2/empresas/235712` `{"serie_nfe_producao":23,"proximo_numero_nfe_producao":1}` — alinhado ao que o ERP mostra; **NÃO testado**
+   (nenhuma venda das lojas JS pedindo NF-e). Se a série 23 já tiver número usado, a 1ª NF-e volta com 539 e a chave mostra de quando é.
+
+**Voltar atrás:** `PUT /v2/empresas/{id}` com `serie_nfe_producao` e `proximo_numero_nfe_producao` do arquivo de cópia (a nota 281 não volta: só cancelando).
+
+**⚠️ Loja 17 "Loja barroso JS" está cruzada — NÃO mexido:** cadastro com CNPJ 23.237.062/0001-17 e IE 195648480 (os da JS), mas a config
+fiscal aponta para a Focus 235729 (CNPJ 25.105.231, token, CSC e certificado das PRIME), série NF-e 1, fiscal ligado. Nenhuma venda desde
+03/11 e nenhuma nota. Os 4 webhooks do CNPJ das PRIME estão registrados na config DELA (as lojas 10/15/16 têm 0) — religar a loja 17 à
+Focus 235712 exige mover esses webhooks antes. Fica para decidir com o Pedro de qual CNPJ a loja é.
+
+**Pendências de sistema (código, não feito):**
+- A tela de Configuração Fiscal gravar série e próximo número de NF-e/NFC-e **na Focus** e replicar para as lojas do mesmo CNPJ
+  (hoje dá para duas lojas do mesmo CNPJ ficarem com séries diferentes no ERP, e nenhuma vale).
+- Guardar o detalhe do "Erro na validação do Schema XML" (a Focus devolve a lista de erros; o ERP grava só o título).
+
+- **150. Série e número da NF-e são do cadastro da empresa na Focus, por CNPJ** — `configuracoes_fiscais.serie_nfe` é só registro local
+  e o envio não leva `serie`. Mudou a série na tela? Não mudou nada na SEFAZ. Conferir sempre `GET /v2/empresas/{id}`
+  (`serie_nfe_producao`, `proximo_numero_nfe_producao`). Vale também para a NFC-e (armadilha 30 e a prova da MISS MERLINDA).
+- **151. A chave dentro da rejeição 539 é a da nota QUE JÁ EXISTE** — posições 3–6 = ano/mês, 23–25 = série, 26–34 = número. Ela diz em
+  que série/número a Focus realmente enviou e de quando é a nota antiga; ler a chave antes de qualquer hipótese.
