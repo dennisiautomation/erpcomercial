@@ -12180,3 +12180,8 @@ Backup: `/home/ubuntu/erp-backups/pre-ncm-merlinda-20261207/` (`produtos-empresa
   prova final — em especial Dirceu, Dom Severino (245 em homologação) e Timon (781 em homologação).
 - Backup antes da virada: `/home/ubuntu/erp-backups/pre-producao-merlinda-20261207/configs-empresa4.sql.gz`.
   Voltar para homologação: `UPDATE configuracoes_fiscais SET ambiente='homologacao' WHERE empresa_id=4;`
+- **Correção do Dennis no mesmo dia** ("não são as 6 que estão funcionando"): ficam emitindo só as que passaram no teste —
+  **Caxias (24) e Riverside (25)**: `ambiente=producao`, `emissao_fiscal_ativa=1`. **Dirceu (27), Matriz (11), Dom Severino (26)
+  e Timon (20)**: `emissao_fiscal_ativa=0` (fiscal DESLIGADO; ambiente segue `producao`, certificado/CSC/numeração mantidos) até
+  o contador resolver o credenciamento na SEFAZ (245/781). Para religar: Configuração Fiscal da loja → "Emissão fiscal ativa".
+  Planilha entregue ao contador: `/home/ubuntu/entregas/miss-merlinda/miss-merlinda-fiscal-lojas-07dez.xlsx`.
