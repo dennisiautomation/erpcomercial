@@ -12313,7 +12313,7 @@ fiscal aponta para a Focus 235729 (CNPJ 25.105.231, token, CSC e certificado das
 03/11 e nenhuma nota. Os 4 webhooks do CNPJ das PRIME estão registrados na config DELA (as lojas 10/15/16 têm 0) — religar a loja 17 à
 Focus 235712 exige mover esses webhooks antes. Fica para decidir com o Pedro de qual CNPJ a loja é.
 
-**Pendências de sistema (código — feito na branch `serie-focus-07dez`, ver a seção seguinte; ainda NÃO em produção):**
+**Pendências de sistema (código — feito na branch `serie-focus-07dez`, ver a seção seguinte; em produção desde 07/12 20:16 BRT):**
 - A tela de Configuração Fiscal gravar série e próximo número de NF-e/NFC-e **na Focus** e replicar para as lojas do mesmo CNPJ
   (hoje dá para duas lojas do mesmo CNPJ ficarem com séries diferentes no ERP, e nenhuma vale).
 - Guardar o detalhe do "Erro na validação do Schema XML" (a Focus devolve a lista de erros; o ERP grava só o título).
@@ -12324,7 +12324,7 @@ Focus 235712 exige mover esses webhooks antes. Fica para decidir com o Pedro de 
 - **151. A chave dentro da rejeição 539 é a da nota QUE JÁ EXISTE** — posições 3–6 = ano/mês, 23–25 = série, 26–34 = número. Ela diz em
   que série/número a Focus realmente enviou e de quando é a nota antiga; ler a chave antes de qualquer hipótese.
 
-## Configuração Fiscal grava série e próximo número NA FOCUS, para todas as lojas do mesmo CNPJ (07/12/2026) — branch `serie-focus-07dez`, NÃO em produção (aguarda OK do Dennis)
+## Configuração Fiscal grava série e próximo número NA FOCUS, para todas as lojas do mesmo CNPJ (07/12/2026) — branch `serie-focus-07dez`, EM PRODUÇÃO 07/12/2026 20:16 BRT
 
 **Pedido do Dennis:** depois do caso da STILO (seção acima), "conserte o que precisa consertar".
 
@@ -12371,9 +12371,23 @@ ninguém; na loja 17 a tela vai abrir mostrando a série 12 com o aviso amarelo,
 **NÃO testado:** gravação de verdade pela TELA em produção (o `PUT` foi provado à mão no caso da STILO; pela tela, só com a Focus simulada)
 e o ambiente de homologação da Focus (`*_homologacao`).
 
-**Subida (quando o Dennis der OK):** 7 arquivos de código (5 PHP + 2 Blade), sem migration. `docker tag` da imagem no ar como
-`pre-serie-focus-<data>` antes; conferir cada arquivo contra o do contêiner (`diff`) antes de copiar; depois `view:cache` + `kill -USR2` no
-php-fpm + `queue:restart` (o `NFeService` roda também na fila).
+**Subida (07/12/2026 20:16 BRT, com o OK do Dennis — "Sim, pode subir"):**
+1. Os 5 arquivos que já existiam no contêiner conferidos por md5 = `main` (e6247df) — nenhuma diferença; os 2 novos não existiam lá.
+2. Cópia de antes em `/home/ubuntu/erp-backups/pre-serie-focus-20261207/arquivos/` (+ `novos.txt`) e imagem `erp-com-app:pre-serie-focus-20261207` (`docker commit`).
+3. `docker cp` dos 7 arquivos + `chown www-data` + `chmod 664`; md5 e dono conferidos; `php -l` nos 5 PHP e na view compilada; `view:cache`, `kill -USR2 32`, `queue:restart`.
+4. Site respondendo (HTTP 200 por dentro; lojas vendendo no log de acesso); nenhum erro novo no `laravel.log`.
+
+**Prova em produção (só leitura, tela montada com o dono da STILO e a Focus de verdade): 13 ✅ / 0 ❌**
+- Loja 10 (PRIME): "NF-e série 12, próxima nota nº 2", aviso normal, lojas do mesmo CNPJ: 05 PRIME FILIAL, 06 PRIME FILIAL, Loja barroso JS.
+- Loja 9 (JS): "NF-e série 23, próxima nota nº 1", aviso normal, lojas: 02 JS FILIAL, 03 JS FILIAL, STILO VINTE OUTLET JS.
+- Loja 17 (a cruzada): aviso **amarelo** — "Neste cadastro estava gravada a série 1 … a que vale é a 12". NFC-e lida nas três. Nenhuma config alterada por abrir a tela.
+
+**Continua NÃO testado em produção:** o salvamento pela tela gravando na Focus (o teste que regravaria o mesmo número na Focus 235712 foi
+bloqueado pela trava de permissão e não foi contornado). Coberto só pelos testes com a Focus simulada e pelo `PUT` feito à mão no caso da STILO.
+A primeira troca de série feita por um cliente pela tela deve ser conferida (`GET /v2/empresas/{id}`).
+
+**Voltar atrás:** copiar os 5 arquivos de `…/pre-serie-focus-20261207/arquivos/` por cima de `/var/www`, apagar os 2 de `novos.txt`,
+`view:cache` + `kill -USR2 32` + `queue:restart`. Nada de banco nem de Focus para desfazer.
 
 - **152. Nunca regravar na Focus o "próximo número" que a tela leu** — entre abrir a tela e salvar, outra loja do mesmo CNPJ pode ter emitido;
   mandar de volta o número lido faz a Focus repetir numeração (539). `NumeracaoFocus::mudancas` só envia número quando a pessoa digitou outro
