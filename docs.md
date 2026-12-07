@@ -12185,3 +12185,6 @@ Backup: `/home/ubuntu/erp-backups/pre-ncm-merlinda-20261207/` (`produtos-empresa
   e Timon (20)**: `emissao_fiscal_ativa=0` (fiscal DESLIGADO; ambiente segue `producao`, certificado/CSC/numeração mantidos) até
   o contador resolver o credenciamento na SEFAZ (245/781). Para religar: Configuração Fiscal da loja → "Emissão fiscal ativa".
   Planilha entregue ao contador: `/home/ubuntu/entregas/miss-merlinda/miss-merlinda-fiscal-lojas-07dez.xlsx`.
+- **2ª correção do Dennis (07/12):** fiscal DESLIGADO também em Caxias (24) e Riverside (25) → `emissao_fiscal_ativa=0` nas **6**
+  configs (ambiente segue `producao`, tudo configurado). Nenhuma NFC-e emitida. ⚠️ O gerente (Marcelo, perfil `gerente`) edita
+  as regras da loja (`configuracoes`) mas **não** tem `configuracoes_fiscais` — religar a emissão é com o dono (Michel) ou a IA365.
