@@ -12148,3 +12148,35 @@ Focus atualizada (nome, IE, endereço, CSC produção+homologação, série 1, p
 **Rollback:** `migrate:rollback --step=1` → arquivos de `/home/ubuntu/erp-backups/pre-razao-social-loja-20261207/arquivos/`
 por cima de `/var/www` → apagar a migration de `novos.txt` → `route:cache` + `view:cache` + `kill -USR2 32` + `queue:restart`.
 Dados de antes: `tabelas.sql.gz` (unidades, configuracoes_fiscais, empresas) e `focus-<id>.json`. Imagem: `erp-com-app:pre-razao-social-loja-20261207`.
+
+### NCM dos produtos (07/12/2026, ordem do Dennis: "o ncm você ajusta todos")
+1.062 dos 1.063 produtos da empresa 4 estavam sem NCM (o pre-flight barra a NFC-e). Gravados **1.056** por tipo de peça
+(o nome quase nunca diz o tecido → padrão fibra sintética; jeans, malha/poliamida, tricô, moletom e t-shirt pelo nome):
+
+| Peça | NCM | | Peça | NCM |
+|---|---|---|---|---|
+| Conjunto | 6204.23.00 | | Body | 6114.30.00 |
+| Conjunto tricô / moletom | 6104.23.00 / 6104.22.00 | | Corselete (corset) | 6212.30.00 |
+| Blusa, top, cropped, regata | 6106.20.00 | | Colete, macacão, macaquinho | 6211.43.00 |
+| Vestido / vestido de poliamida | 6204.43.00 / 6104.43.00 | | Blazer | 6204.33.00 |
+| Calça, short, bermuda | 6204.63.00 | | Camisa, bata | 6206.40.00 |
+| Jeans (calça/short/jardineira) | 6204.62.00 | | T-shirt / tee | 6109.10.00 |
+| Saia (inclui short-saia) | 6204.53.00 | | Tricô | 6110.30.00 |
+| Bolsa (sintético) | 4202.22.10 | | Cinto (sintético) | 3926.20.00 |
+| Lenço | 6214.40.00 | | Óculos / chapéu | 9004.10.00 / 6505.00.90 |
+
+Sem NCM (perguntar ao contador): Dondoca, aerolook, kit viagem, tape 15, tape 25 e "taxa de entrega" (não é mercadoria).
+Teste: NFC-e de homologação com um item de cada um dos 22 NCMs → **autorizada** em Riverside (PI) e Caxias (MA).
+Backup: `/home/ubuntu/erp-backups/pre-ncm-merlinda-20261207/` (`produtos-empresa4.sql.gz`, `ncm-aplicado.tsv` com a regra de cada produto).
+
+### Virada para PRODUÇÃO (07/12/2026 13:22 BRT, ordem do Dennis: "pode virar todas para produção agora")
+- `configuracoes_fiscais.ambiente = producao` nas 6 configs (11, 20, 24, 25, 26, 27). Conferido na Focus: certificado, CSC de
+  produção, série 1 e próximo número em cada empresa; token de produção de cada loja aceito (404 = nota inexistente, não 401).
+- **Emissão automática DESLIGADA nas 6 lojas** (ordem do Dennis: "o fiscal é para desligado para todas as lojas"):
+  `configuracoes_loja.cupom_automatico_cartao = 0`, `cpf_emite_fiscal = 0`, `padrao_impressao = recibo`
+  (Timon estava com cartão e CPF ligados). O PDV só emite NFC-e se o operador escolher "Cupom Fiscal". Quem liga as regras é o
+  gerente (Marcelo), em Configurações → "Recibo ou Cupom Fiscal na Finalização da Venda".
+- Nenhuma NFC-e de produção emitida até o registro (tabela `notas_fiscais` da empresa 4 vazia). A 1ª nota de cada loja é a
+  prova final — em especial Dirceu, Dom Severino (245 em homologação) e Timon (781 em homologação).
+- Backup antes da virada: `/home/ubuntu/erp-backups/pre-producao-merlinda-20261207/configs-empresa4.sql.gz`.
+  Voltar para homologação: `UPDATE configuracoes_fiscais SET ambiente='homologacao' WHERE empresa_id=4;`
