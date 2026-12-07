@@ -160,7 +160,7 @@ class FiscalPayloadBuilder
 
         $payload = [
             'cnpj_emitente' => $cnpj,
-            'nome_emitente' => $this->empresa->razao_social,
+            'nome_emitente' => $this->unidade->razaoSocialFiscal($this->empresa),
             'nome_fantasia_emitente' => $this->empresa->nome_fantasia ?? $this->empresa->razao_social,
             // IE vazia NÃO pode ir como "" no XML (schema inválido) — o pre-flight barra antes,
             // mas o campo só entra no payload quando existe de fato.

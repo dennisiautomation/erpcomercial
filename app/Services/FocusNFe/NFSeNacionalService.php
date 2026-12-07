@@ -249,7 +249,7 @@ class NFSeNacionalService
         $payload = [
             'prestador' => [
                 'cnpj' => $cnpjPrestador,
-                'razao_social' => $empresa->razao_social,
+                'razao_social' => $unidade->razaoSocialFiscal($empresa),
                 'inscricao_municipal' => preg_replace('/\D/', '', $unidade->im ?: ($empresa->im ?? '')),
                 'optante_simples_nacional' => $empresa->regime_tributario?->value === 'simples_nacional',
             ],

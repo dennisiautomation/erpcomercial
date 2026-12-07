@@ -17,6 +17,7 @@ class Unidade extends Model
         'empresa_id',
         'nome',
         'cnpj',
+        'razao_social',
         'ie',
         'im',
         'cep',
@@ -59,6 +60,21 @@ class Unidade extends Model
     /* ------------------------------------------------------------------ */
     /*  Relationships                                                      */
     /* ------------------------------------------------------------------ */
+
+    /**
+     * Razão social que sai na nota e na Focus: a da própria loja quando o CNPJ dela é de
+     * outro titular (07/12/2026), senão a da empresa.
+     */
+    public function razaoSocialFiscal(?Empresa $empresa = null): string
+    {
+        $propria = trim((string) $this->razao_social);
+        if ($propria !== '') {
+            return $propria;
+        }
+        $empresa ??= $this->empresa;
+
+        return (string) ($empresa?->razao_social ?? '');
+    }
 
     public function gerente(): BelongsTo
     {

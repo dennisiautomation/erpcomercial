@@ -388,7 +388,7 @@ class FocusEmpresaService
         $cnpj = $this->cnpjLimpo($unidade->cnpj ?: $empresa->cnpj);
 
         $payload = [
-            'nome'                 => $empresa->razao_social,
+            'nome'                 => $unidade->razaoSocialFiscal($empresa),
             'nome_fantasia'        => $unidade->nome ?: ($empresa->nome_fantasia ?: $empresa->razao_social),
             'cnpj'                 => $cnpj,
             'inscricao_estadual'   => $this->somenteDigitos($unidade->ie ?: $empresa->ie),

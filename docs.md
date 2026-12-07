@@ -12098,3 +12098,53 @@ Novos (6): `resources/loja-modelos/stilovinte/{capa-1,capa-2,capa-3,loja-02,loja
 2. Foto das lojas sem foto (Centro · Rui Barbosa 143B, Dirceu, Coelho Rodrigues, Barroso); a lojista manda pela tela Lojas físicas.
 3. Timon: a cliente fala em loja de Timon e mandou foto, mas o cadastro não tem essa unidade (a 06 está na Coelho Rodrigues).
 4. Ok do Dennis para a vaga de cadeirante apagada na foto do Parque Piauí (se não, refaço sem tirar a marcação).
+
+## MISS MERLINDA: fiscal das 6 lojas + razão social por loja + certificado pela raiz do CNPJ (07/12/2026) — branch `razao-social-por-loja-07dez`, EM PRODUÇÃO 07/12 ~13:00 BRT
+
+Origem: o contador da MISS MERLINDA (Evandro, ECS Consultoria) mandou pelo WhatsApp os certificados, os CSC da SEFAZ-PI/MA
+e a última NFC-e de cada loja. A empresa 4 do ERP reúne **4 CNPJs de 3 titulares**:
+
+| Unidade | CNPJ / titular | Focus | Certificado | CSC (ID 1) | Próx. NFC-e produção (série 1) |
+|---|---|---|---|---|---|
+| 27 LOJA DIRCEU + 11 "Matriz" | 58.145.288/0001-72 MISS MERLINDA COMERCIO LTDA (IE PI 197746853) | 238962 (compartilhada) | o próprio (vence **20/01/2027**) | `…496739` | 280 (última 279) |
+| 24 LOJA CAXIAS (MA) | 58.145.288/0002-53 MISS MERLINDA (IE MA 129156574) | 252656 | o da matriz (mesma raiz) | `…124931` | 1 (nunca emitiu) |
+| 25 LOJA RIVERSIDE | 43.499.681/0002-78 MARDEANE C DA SILVA (IE PI 197664563) | 252732 | o próprio (03/11/2027) | `…225510` | 157 (última 156) |
+| 20 Miss Merlinda Timon (MA, Shopping Cocais) | 43.499.681/0001-97 MARDEANE C DA SILVA (IE MA 127251901) | 246932 | o da Riverside (mesma raiz) | `…158358` | 240 (última 239) |
+| 26 LOJA DOM SEVERINO | 66.406.094/0001-01 M F S SANTOS COMERCIO LTDA (IE PI 198147929) | 253301 | o próprio (06/05/2027) | `…106896` | **1 — última NFC-e não informada** |
+
+A "Matriz" (unidade 11) é o mesmo CNPJ e endereço da Dirceu (não é Timon); compartilha certificado, CSC e numeração.
+
+### Código
+- `unidades.razao_social` (nullable, migration `2026_12_07_100000`) + `Unidade::razaoSocialFiscal()` (própria, senão a da empresa).
+  Usada em `FiscalPayloadBuilder::emitentePayload` (`nome_emitente`), `FocusEmpresaService::montarPayload` (`nome`),
+  `NFSeNacionalService` (prestador), `PosCupomService::cabecalho` (cupom da térmica) e `BackupXmlsFiscaisCommand`.
+  Campo nas telas de loja do admin (`admin/unidades/create|edit`) e do cliente (`app/lojas/_form`).
+  Antes, as lojas MARDEANE e M F S SANTOS iam para a Focus e para a nota como "MISS MERLINDA COMERCIO LTDA".
+- `CertificadoDigitalService::enviar` aceita certificado com a **mesma raiz de CNPJ** (8 dígitos), que é o que a SEFAZ
+  confere (rejeição 213). Antes exigia o CNPJ idêntico — o certificado da matriz era recusado na filial.
+
+### ⚠️ Certificado .pfx com criptografia antiga (RC2/3DES)
+O .pfx da MISS MERLINDA (gerado em 2025) dá **"Senha do certificado incorreta"** no ERP mesmo com a senha certa:
+o OpenSSL 3 do PHP não lê o algoritmo legado. Solução usada (sem mudar a senha nem o certificado):
+`openssl pkcs12 -legacy -in velho.pfx -nodes -out x.pem` → `openssl pkcs12 -export -in x.pem -out novo.pfx -keypbe AES-256-CBC -certpbe AES-256-CBC -macalg sha256` → apagar o .pem.
+Pendente: o ERP fazer essa conversão sozinho no upload.
+
+### Dados gravados (07/12, ambiente continua **homologação** nas 6)
+Razão social das unidades 20/25/26; IE 197746853 na Matriz (11); Riverside nº 1201 compl. "LOJA V-78"; CSC/ID, série 1,
+responsável técnico = o próprio CNPJ da loja, "EMPRESA OPTANTE PELO SIMPLES NACIONAL, NÃO GERA DIREITO A CREDITO";
+Focus atualizada (nome, IE, endereço, CSC produção+homologação, série 1, próximo número de produção da tabela acima);
+5 certificados instalados. Timon continua com o endereço Av. Piauí 700 (o cartão CNPJ diz Av. Presidente Médici 1906 — a confirmar).
+
+### Teste em homologação (NFC-e de R$ 10, uma por empresa Focus)
+- ✅ Caxias e Riverside: **autorizadas** (nº 1 série 1 de homologação).
+- ⚠️ Dirceu e Dom Severino: 245 "CNPJ Emitente nao cadastrado"; Timon: 781 "Emissor nao habilitado" — cadastro da base de
+  **homologação** da SEFAZ (PI/MA), não do ERP: a assinatura (certificado) é validada antes e passou. Timon já emite em produção (última 239).
+
+### Falta para produção
+1. Confirmar com o contador a **série** das NFC-e de cada loja (foi assumida a 1) e a última NFC-e da Dom Severino.
+2. Combinar o dia da virada (as lojas deixam o sistema antigo) → `ambiente=producao` + `tipo_cupom_pdv=fiscal` loja por loja
+   e conferir a 1ª nota de cada uma.
+
+**Rollback:** `migrate:rollback --step=1` → arquivos de `/home/ubuntu/erp-backups/pre-razao-social-loja-20261207/arquivos/`
+por cima de `/var/www` → apagar a migration de `novos.txt` → `route:cache` + `view:cache` + `kill -USR2 32` + `queue:restart`.
+Dados de antes: `tabelas.sql.gz` (unidades, configuracoes_fiscais, empresas) e `focus-<id>.json`. Imagem: `erp-com-app:pre-razao-social-loja-20261207`.

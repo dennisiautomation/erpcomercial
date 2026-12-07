@@ -323,10 +323,12 @@ class PosCupomService
     private function cabecalho($empresa, ?Unidade $unidade): array
     {
         $l = [];
-        $nome = $empresa?->nome_fantasia ?: $empresa?->razao_social ?: ($unidade?->nome ?? '');
+        // Razão social do CNPJ da loja (07/12/2026): lojas de outro titular dentro da empresa.
+        $razao = $unidade ? $unidade->razaoSocialFiscal($empresa) : (string) ($empresa?->razao_social ?? '');
+        $nome = $empresa?->nome_fantasia ?: $razao ?: ($unidade?->nome ?? '');
         $l[] = $this->texto($nome, 'centro', 'g');
-        if ($empresa?->razao_social && $empresa->razao_social !== $nome) {
-            $l[] = $this->texto($empresa->razao_social, 'centro', 'p');
+        if ($razao !== '' && $razao !== $nome) {
+            $l[] = $this->texto($razao, 'centro', 'p');
         }
         $cnpj = $unidade?->cnpj ?: $empresa?->cnpj;
         if ($cnpj) {

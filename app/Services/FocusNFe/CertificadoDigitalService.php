@@ -60,10 +60,13 @@ class CertificadoDigitalService
             );
         }
 
-        if ($dados['cnpj'] && $dados['cnpj'] !== $cnpjEmpresa) {
+        // A SEFAZ confere só a RAIZ do CNPJ (8 primeiros dígitos — rejeição 213): o certificado
+        // da matriz vale para as filiais e vice-versa (07/12/2026, MISS MERLINDA Caxias/Timon).
+        if ($dados['cnpj'] && substr($dados['cnpj'], 0, 8) !== substr($cnpjEmpresa, 0, 8)) {
             throw new CertificadoDigitalException(
                 'O certificado é do CNPJ ' . \App\Support\Cnpj::formatar($dados['cnpj'])
-                . ', diferente do CNPJ desta unidade (' . \App\Support\Cnpj::formatar($cnpjEmpresa) . ').'
+                . ', de outra empresa (a raiz do CNPJ desta unidade é outra: '
+                . \App\Support\Cnpj::formatar($cnpjEmpresa) . '). Matriz e filiais podem usar o mesmo certificado.'
             );
         }
 

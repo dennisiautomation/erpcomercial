@@ -61,7 +61,7 @@ class BackupXmlsFiscaisCommand extends Command
             $alvos[$unidade->empresa_id . ':' . $cnpj] = [
                 'empresa_id' => $unidade->empresa_id,
                 'cnpj' => $cnpj,
-                'nome' => $unidade->empresa?->razao_social ?: $unidade->nome,
+                'nome' => $unidade->razaoSocialFiscal() ?: $unidade->nome,
             ];
         }
 

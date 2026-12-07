@@ -27,6 +27,13 @@
             </select>
             @error('status')<div class="invalid-feedback">{{ $message }}</div>@enderror
         </div>
+        <div class="col-md-6">
+            <label for="campo-razao" class="form-label">Razão social do CNPJ da loja</label>
+            <input id="campo-razao" type="text" class="form-control @error('razao_social') is-invalid @enderror"
+                   name="razao_social" value="{{ old('razao_social', $loja?->razao_social) }}" maxlength="255">
+            <div class="form-text">Preencha só se o CNPJ desta loja for de outro titular. Vazio = usa a razão social da empresa. É o nome que sai na nota fiscal.</div>
+            @error('razao_social')<div class="invalid-feedback">{{ $message }}</div>@enderror
+        </div>
         <div class="col-md-3">
             <label for="campo-ie" class="form-label">Inscrição Estadual</label>
             <input id="campo-ie" type="text" class="form-control @error('ie') is-invalid @enderror"
