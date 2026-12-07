@@ -118,7 +118,7 @@ class CertificadoDigitalTest extends TestCase
         Http::fake();
 
         $this->expectException(\App\Exceptions\CertificadoDigitalException::class);
-        $this->expectExceptionMessage('diferente do CNPJ desta unidade');
+        $this->expectExceptionMessage('de outra empresa');
 
         try {
             $this->service()->enviar(

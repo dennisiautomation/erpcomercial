@@ -521,6 +521,9 @@
                         </div>
                         <div class="form-check form-switch m-0">
                             <input type="hidden" name="emite_nfe" value="0">
+                            @if($numeracaoFocus)
+                                <input type="hidden" name="numeracao_ambiente" value="{{ $numeracaoFocus['ambiente'] }}">
+                            @endif
                             <input class="form-check-input" type="checkbox" role="switch" id="switch_nfe"
                                    name="emite_nfe" value="1"
                                    {{ old('emite_nfe', $config->emite_nfe ?? false) ? 'checked' : '' }}
@@ -536,10 +539,12 @@
                                     <span class="badge bg-danger bg-opacity-10 text-danger small ms-1">★ obrigatório</span>
                                 </label>
                                 <input id="campo-serie_nfe" type="text" name="serie_nfe" class="form-control @error('serie_nfe') is-invalid @enderror"
-                                       value="{{ old('serie_nfe', $config->serie_nfe ?? '1') }}" placeholder="1">
+                                       value="{{ old('serie_nfe', $numeracaoFocus['nfe']['serie'] ?? $config->serie_nfe ?? '1') }}" placeholder="1">
                                 @error('serie_nfe')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
+                            @include('app.configuracao-fiscal._numeracao', ['tipo' => 'nfe', 'rotulo' => 'NF-e', 'parte' => 'campo', 'coluna' => 'col-md-4'])
                         </div>
+                        @include('app.configuracao-fiscal._numeracao', ['tipo' => 'nfe', 'rotulo' => 'NF-e', 'parte' => 'nota'])
                         <small class="text-muted d-block mt-2">
                             <i class="bi bi-info-circle me-1"></i>
                             NF-e é emitida manualmente a partir da tela da venda (botão "Emitir NF-e").
@@ -572,7 +577,7 @@
                                     <span class="badge bg-danger bg-opacity-10 text-danger small ms-1">★ obrigatório</span>
                                 </label>
                                 <input id="campo-serie_nfce" type="text" name="serie_nfce" class="form-control @error('serie_nfce') is-invalid @enderror"
-                                       value="{{ old('serie_nfce', $config->serie_nfce ?? '1') }}" placeholder="1">
+                                       value="{{ old('serie_nfce', $numeracaoFocus['nfce']['serie'] ?? $config->serie_nfce ?? '1') }}" placeholder="1">
                                 @error('serie_nfce')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-md-6">
@@ -595,7 +600,9 @@
                                        value="{{ old('csc_id_nfce', $config->csc_id_nfce) }}" placeholder="1">
                                 @error('csc_id_nfce')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
+                            @include('app.configuracao-fiscal._numeracao', ['tipo' => 'nfce', 'rotulo' => 'NFC-e', 'parte' => 'campo', 'coluna' => 'col-md-3'])
                         </div>
+                        @include('app.configuracao-fiscal._numeracao', ['tipo' => 'nfce', 'rotulo' => 'NFC-e', 'parte' => 'nota'])
                         <small class="text-muted d-block mt-2">
                             <i class="bi bi-info-circle me-1"></i>
                             Como obter CSC: <strong>portal SEFAZ do seu estado</strong> (e-CAC ou similar) → menu "NFC-e" → "Gerar CSC". Você recebe o código e o ID (1 ou 2).

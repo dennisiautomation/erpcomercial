@@ -181,6 +181,22 @@ class NFCeServiceTest extends TestCase
         ]);
     }
 
+    public function test_nfce_recusada_por_schema_guarda_o_detalhe_dos_erros(): void
+    {
+        Http::fake([
+            'homologacao.focusnfe.com.br/v2/nfce*' => Http::response([
+                'codigo'   => 'erro_validacao_schema',
+                'mensagem' => 'Erro na validação do Schema XML, verifique o detalhamento dos erros',
+                'erros'    => [['mensagem' => 'NCM inválido', 'campo' => 'items[0].codigo_ncm']],
+            ], 422),
+        ]);
+
+        $nota = $this->service->emitir($this->createVendaComItens(), $this->config);
+
+        $this->assertEquals(StatusNotaFiscal::Rejeitada, $nota->status);
+        $this->assertStringContainsString('items[0].codigo_ncm: NCM inválido', $nota->focus_mensagem);
+    }
+
     public function test_nfce_cancelamento_works(): void
     {
         Http::fake([

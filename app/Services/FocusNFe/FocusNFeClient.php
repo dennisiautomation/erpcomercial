@@ -207,6 +207,47 @@ class FocusNFeClient
         return $response;
     }
 
+    /**
+     * Detalhe dos erros de validação que a Focus devolve em `erros` (campo + mensagem),
+     * já como texto para colar depois da mensagem principal. Sem isso, a nota recusada
+     * por "Erro na validação do Schema XML, verifique o detalhamento dos erros" ficava
+     * gravada só com o título, e o detalhe se perdia (a Focus não guarda a nota recusada).
+     *
+     * @param  array<string, mixed>  $data  corpo da resposta da Focus
+     */
+    public static function detalheErros(array $data): string
+    {
+        $erros = $data['erros'] ?? null;
+        if (! is_array($erros) || $erros === []) {
+            return '';
+        }
+
+        $linhas = [];
+        foreach ($erros as $erro) {
+            if (is_string($erro)) {
+                $texto = trim($erro);
+            } elseif (is_array($erro)) {
+                $mensagem = trim((string) ($erro['mensagem'] ?? ''));
+                $campo = trim((string) ($erro['campo'] ?? ''));
+                $texto = $campo !== '' && $mensagem !== '' ? "{$campo}: {$mensagem}" : ($mensagem ?: $campo);
+            } else {
+                $texto = '';
+            }
+
+            if ($texto !== '' && ! in_array($texto, $linhas, true)) {
+                $linhas[] = $texto;
+            }
+        }
+
+        if ($linhas === []) {
+            return '';
+        }
+
+        $extra = count($linhas) > 8 ? ' | … e mais ' . (count($linhas) - 8) : '';
+
+        return mb_substr(' — ' . implode(' | ', array_slice($linhas, 0, 8)) . $extra, 0, 3000);
+    }
+
     public function getAmbiente(): string
     {
         return $this->ambiente;
