@@ -12395,12 +12395,12 @@ A primeira troca de série feita por um cliente pela tela deve ser conferida (`G
 - **153. A série lida na tela é do AMBIENTE da config** — homologação e produção têm série e sequência separadas na Focus. Mudou o ambiente,
   os valores lidos não servem: não enviar e pedir para abrir a tela de novo.
 
-## PDV: aviso "NFC-e Ativa / Não Fiscal" e "CPF na nota" digitado + vídeo "Recibo ou cupom fiscal no caixa" (07/12/2026) — branch `pdv-aviso-fiscal-07dez`
+## PDV: aviso "NFC-e Ativa / Não Fiscal" e "CPF na nota" digitado + vídeo "Recibo ou cupom fiscal no caixa" (07/12/2026) — branch `pdv-aviso-fiscal-07dez`, EM PRODUÇÃO 08/12/2026 05:32 BRT
 
 **Pedido do Dennis (07/12):** "preciso de um vídeo das configurações de emissão automática, se for PIX ou dinheiro se é tudo
 automático e como fica o PDV com ativado e desativado". Ao gravar as telas apareceram dois defeitos do PDV, corrigidos nesta
-branch. **Situação:** código e docs na branch, validado em ambiente descartável; **publicar em produção depende do OK do Dennis**
-(o vídeo mostra o PDV já corrigido).
+branch. **Situação:** validado em ambiente descartável e **EM PRODUÇÃO desde 08/12/2026 05:32 BRT** (OK do Dennis: "Sim, publicar");
+o caixa real ficou igual ao do vídeo. Subida, prova e volta no fim desta seção.
 
 ### O que o PDV do computador faz hoje (resposta à pergunta "é tudo automático?")
 - **Emissão desligada** (`emissao_fiscal_ativa=0`): toda venda sai com recibo, em qualquer forma de pagamento, sem pergunta.
@@ -12446,3 +12446,32 @@ branch. **Situação:** código e docs na branch, validado em ambiente descartá
   notas de mentira `ambiente/focus-falsa.php` no lugar da Focus, `captura/zerar.sh` volta ao ponto de partida). Loja, produtos e
   cliente fictícios (`dados-video.php`). **Nenhuma nota real, nenhum dado de cliente.**
 - O envio ao cliente é do Dennis.
+
+### Subida em produção (08/12/2026 05:32 BRT, com o OK do Dennis — "Sim, publicar")
+1. Branch juntada na `main` (fb22e08; o `docs.md` tinha as duas seções de 07/12 no mesmo ponto — ficaram as duas, esta por último).
+2. Os 2 arquivos do contêiner conferidos por md5 = `main` de antes (7914826). Cópia em
+   `/home/ubuntu/erp-backups/pre-pdv-aviso-fiscal-20261208/arquivos/` e imagem `erp-com-app:pre-pdv-aviso-fiscal-20261208` (`docker commit`).
+3. `docker cp` de `resources/views/app/pdv/index.blade.php` e `_fiscal-indicator.blade.php` + `chown www-data` + `chmod 664`; md5 e dono
+   conferidos; `view:cache` como `www-data`; `php -l` nas 2 telas compiladas; `kill -USR2 32` (o PHP guarda a tela compilada na memória e
+   não olha a data do arquivo: sem recarregar, continua servindo a antiga). Sem migration, sem fila, sem banco.
+4. Depois: código do contêiner = `main` em 869 arquivos (nenhum diferente); `/login` 200 e `/app/pdv` 302 por dentro e pelo proxy do
+   servidor; nenhum erro novo no `laravel.log`.
+
+**Prova em produção, só leitura** (tela do PDV montada no servidor como um usuário de cada loja, sem sessão gravada, sem venda, sem nota;
+a função `decidirDocumento` tirada da tela servida e executada com cada caso) — antes 24 ✅ com os 2 defeitos reproduzidos, depois 24 ✅:
+- Aviso do alto em 8 lojas = regra da emissão. Mudaram: **STILO VINTE 04 PRIME MATRIZ (10)** "NFC-e Ativa" → "Não Fiscal" (fiscal ligado,
+  mas `emite_nfce=0`: o caixa dela não emite cupom fiscal); CellMaster 21 e a loja de teste 1/4 "Não Fiscal" → "NFC-e Ativa". Iguais:
+  STILO 18, MISS MERLINDA 20 (ligada), 11 e 24 (desligadas), empresa 5 loja 12.
+- PIX ou dinheiro com CPF/CNPJ digitado e a regra "CPF na nota" ligada: antes perguntava, agora emite direto. Sem CPF, campo só com
+  pontuação, regra desligada, cliente cadastrado, cartão e emissão desligada: iguais a antes.
+- Registros em `/home/ubuntu/erp-backups/pre-pdv-aviso-fiscal-20261208/validacao-antes.log` e `validacao-depois.log`.
+- **Não testado em produção:** uma venda real com CPF digitado até o cupom sair (emitiria NFC-e de verdade) — esse caminho inteiro foi
+  provado no ambiente descartável (14 ✅). O endereço público não responde de dentro do próprio servidor (ida e volta pelo roteador);
+  o teste foi pelo proxy local.
+
+**Voltar atrás:** copiar os 2 arquivos de `…/pre-pdv-aviso-fiscal-20261208/arquivos/` por cima de `/var/www`, `chown www-data`,
+`view:cache` como `www-data` e `kill -USR2 32`. Nada de banco para desfazer.
+
+**Quem liga a regra "CPF na nota" passa a emitir cupom fiscal também quando o CPF é só digitado** — é o que o texto da regra já prometia.
+Em 08/12, com fiscal ligado, emitindo NFC-e em produção e com essa regra ligada: STILO VINTE 17 e 18, DONA DOURO 12, MISS MERLINDA
+Timon 20 e DK HOSPITALAR 28 — se estranharem mais cupons, é isto.
