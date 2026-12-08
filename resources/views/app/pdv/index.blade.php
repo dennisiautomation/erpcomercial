@@ -860,8 +860,10 @@
     </div>
     <div class="topbar-spacer"></div>
 
-    {{-- Fiscal Indicator --}}
-    @if($configFiscal && $configFiscal->emissao_fiscal_ativa && $configFiscal->tipo_cupom_pdv === 'fiscal')
+    {{-- Fiscal Indicator: mesma regra da emissão (fiscal ligado + emite NFC-e). O campo antigo
+         tipo_cupom_pdv só vale quando emite_nfce não existe — antes o aviso olhava só para ele e
+         dizia "Não Fiscal" numa loja que emitia NFC-e (MISS MERLINDA, 07/12/2026). --}}
+    @if($configFiscal && $configFiscal->emissao_fiscal_ativa && ($configFiscal->emite_nfce ?? ($configFiscal->tipo_cupom_pdv === 'fiscal')))
         <div class="topbar-fiscal fiscal-on"><span class="dot"></span> NFC-e Ativa</div>
     @else
         <div class="topbar-fiscal fiscal-off"><span class="dot"></span> Não Fiscal</div>
@@ -3359,7 +3361,11 @@ const PDV = {
         const temCartao = formas.includes('cartao_credito') || formas.includes('cartao_debito') || formas.includes('credishop');
 
         if (cfg.exists && cfg.cupom_automatico_cartao && temCartao) return 'auto';
-        if (cfg.exists && cfg.cpf_emite_fiscal && this.clienteId) return 'auto';
+        // "CPF na nota": vale o cliente da venda OU o CPF/CNPJ digitado no campo avulso — a mesma
+        // conta do servidor (cliente_id || cpf_cnpj_nota). Antes só o cliente contava e, com o CPF
+        // digitado, o PDV perguntava o documento em vez de emitir direto (07/12/2026).
+        const temDocumento = !!this.clienteId || !!(document.getElementById('cpfNota')?.value || '').replace(/\D/g, '');
+        if (cfg.exists && cfg.cpf_emite_fiscal && temDocumento) return 'auto';
 
         return 'perguntar';
     },

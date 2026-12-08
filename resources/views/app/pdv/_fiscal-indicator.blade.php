@@ -5,7 +5,7 @@
         ->first();
 @endphp
 
-@if($configFiscal && $configFiscal->emissao_fiscal_ativa && $configFiscal->tipo_cupom_pdv === 'fiscal')
+@if($configFiscal && $configFiscal->emissao_fiscal_ativa && ($configFiscal->emite_nfce ?? ($configFiscal->tipo_cupom_pdv === 'fiscal')))
     <span class="badge bg-success-subtle text-success d-inline-flex align-items-center gap-1" title="Emissão fiscal ativa - NFC-e">
         <span class="d-inline-block rounded-circle bg-success" style="width:8px;height:8px"></span>
         NFC-e Ativa
