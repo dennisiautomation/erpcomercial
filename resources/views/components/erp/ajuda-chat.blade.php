@@ -90,6 +90,12 @@
         .aj-botao { right: 14px; bottom: 14px; padding: .65rem .95rem; }
     }
     @media print { .aj-botao, .aj-painel { display: none !important; } }
+    @if($flutuante)
+    /* 10/12/2026 (vídeo do Pedro, STILO VINTE): o botão do canto ficava em cima do último botão da página
+       ("Avançar" do cadastro de produto, "Salvar"...) com a página rolada até o fim. Espaço no pé do conteúdo
+       = o último botão sempre para acima do "Ajuda". */
+    @media screen { .main-content { padding-bottom: 5.5rem !important; } }
+    @endif
 </style>
 
 <button type="button" class="aj-botao" id="ajBotao" aria-controls="ajPainel" aria-expanded="false" @unless($flutuante) hidden style="display:none" @endunless>

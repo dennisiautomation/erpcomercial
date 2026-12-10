@@ -12549,3 +12549,22 @@ DK 227 (18 NFC-e, 7 NF-e). Em todas, as opções somam todas as vendas e o quadr
 
 **Voltar atrás:** copiar os 4 arquivos de `…/pre-relatorio-fiscal-20261210/arquivos/` por cima de `/var/www`, `chown www-data`, `view:cache`
 como `www-data` e `kill -USR2 32`. Nada de banco para desfazer.
+
+## Botão "Ajuda" em cima do último botão da página (10/12/2026, vídeo do Pedro, STILO VINTE) — branch `ajuda-botao-espaco-10dez`
+
+**Relato (vídeo do Pedro Teixeira, 01 Matriz JS, Editar Produto):** "esse botão Ajuda fica bem acima do Avançar, tem que clicar bem no
+cantinho". O botão do assistente de ajuda (`components/erp/ajuda-chat.blade.php`, `position: fixed` no canto direito de baixo) cobria o
+último botão da página quando ela era rolada até o fim — o "Avançar" do cadastro/edição de produto, e no celular também o do cadastro de
+cliente. O "Avançar" não é fixo: é o último elemento do conteúdo, e com a página no fim ele para exatamente no canto do "Ajuda".
+
+**Correção (só aparência, 1 arquivo):** com o botão do canto ligado (`$flutuante`), o `.main-content` ganha `padding-bottom: 5.5rem`
+(só na tela, não no impresso). Assim o último botão de QUALQUER página para acima do "Ajuda". O PDV (`:flutuante="false"`) não muda.
+
+**Validação no navegador** (`scripts/validar-ajuda-botao-espaco-10dez.py`, ambiente descartável com `AJUDA_ATIVO=true` + `ajuda_todas`;
+produto editar/criar e cliente criar, em 1440×900, 1280×720 e 390×844, página rolada até o fim — o layout rola num contêiner, o script
+leva tudo que rola até o fim): **antes (= produção) 4 ✅ / 5 ❌** — o vídeo reproduzido (produto em 1440 e 1280, cliente no celular);
+**depois 9 ✅ / 0 ❌**. Registro e fotos (antes × depois) em `/home/ubuntu/erp-backups/ajuda-botao-espaco-10dez/`.
+
+**Para subir:** `docker cp` de `resources/views/components/erp/ajuda-chat.blade.php` + `chown www-data` + `chmod 664`, `view:cache` como
+`www-data`, `kill -USR2 32`. Cópia do arquivo de produção (= `main` + filtro fiscal, conferido por md5) já em
+`/home/ubuntu/erp-backups/pre-ajuda-botao-20261210/arquivos/`. **Voltar atrás:** copiar esse arquivo de volta, `view:cache`, `USR2`.
