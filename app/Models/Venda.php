@@ -71,6 +71,87 @@ class Venda extends Model
         };
     }
 
+    /**
+     * Filtro "Documento fiscal" dos relatórios (10/12/2026, pedido do Dennis).
+     * Nota que VALE = autorizada (ou em contingência, que é documento emitido fora do ar e
+     * entregue ao cliente). Nota cancelada ou recusada não vale: a venda conta como sem nota.
+     * "problema" = sem nota que valha, mas com nota recusada/pendente (tentou e não saiu).
+     * NFC-e, NF-e, NFS-e, sem nota e problema não se repetem: somadas dão todas as vendas.
+     */
+    public const FILTROS_FISCAIS = [
+        'com_nota' => 'Com nota (qualquer)',
+        'nfce'     => 'NFC-e',
+        'nfe'      => 'NF-e',
+        'nfse'     => 'NFS-e',
+        'sem_nota' => 'Sem nota (recibo)',
+        'problema' => 'Nota recusada ou pendente',
+    ];
+
+    public const STATUS_NOTA_VALE = ['autorizada', 'contingencia'];
+
+    public const STATUS_NOTA_PROBLEMA = ['rejeitada', 'pendente'];
+
+    public function scopeDoFiscal($query, ?string $filtro)
+    {
+        // Subconsulta direta na tabela: os scopes globais da NotaFiscal (empresa/loja da
+        // sessão) não podem recortar a nota de uma venda de outra loja marcada no filtro.
+        $notas = function (array $status, ?string $tipo = null) {
+            return function ($q) use ($status, $tipo) {
+                $q->selectRaw('1')->from('notas_fiscais')
+                    ->whereColumn('notas_fiscais.venda_id', 'vendas.id')
+                    ->whereNull('notas_fiscais.deleted_at')
+                    ->whereIn('notas_fiscais.status', $status)
+                    ->when($tipo, fn ($q2) => $q2->where('notas_fiscais.tipo', $tipo));
+            };
+        };
+
+        return match ($filtro) {
+            'com_nota' => $query->whereExists($notas(self::STATUS_NOTA_VALE)),
+            'nfce', 'nfe', 'nfse' => $query->whereExists($notas(self::STATUS_NOTA_VALE, $filtro)),
+            // Sem nota = recibo: nenhuma nota que vale nem tentativa recusada/pendente (essa é a opção "problema").
+            // As opções não se repetem, igual às linhas do quadro "Por documento fiscal".
+            'sem_nota' => $query->whereNotExists($notas(self::STATUS_NOTA_VALE))
+                ->whereNotExists($notas(self::STATUS_NOTA_PROBLEMA)),
+            'problema' => $query->whereNotExists($notas(self::STATUS_NOTA_VALE))
+                ->whereExists($notas(self::STATUS_NOTA_PROBLEMA)),
+            default => $query,
+        };
+    }
+
+    /**
+     * Documento fiscal de cada venda (10/12/2026), pela mesma regra do scopeDoFiscal:
+     * [venda_id => ['situacao' => nfce|nfe|nfse|sem_nota|problema, 'texto' => 'NFC-e 123']].
+     * Venda sem entrada no resultado = sem nota nenhuma.
+     */
+    public static function documentosFiscais(iterable $vendaIds): array
+    {
+        $rotulos = ['nfce' => 'NFC-e', 'nfe' => 'NF-e', 'nfse' => 'NFS-e'];
+        $docs = [];
+        foreach (collect($vendaIds)->chunk(2000) as $lote) {
+            $notas = \Illuminate\Support\Facades\DB::table('notas_fiscais')
+                ->whereIn('venda_id', $lote->all())
+                ->whereNull('deleted_at')
+                ->whereIn('status', array_merge(self::STATUS_NOTA_VALE, self::STATUS_NOTA_PROBLEMA))
+                ->orderBy('id')
+                ->get(['venda_id', 'tipo', 'numero', 'serie', 'status']);
+            foreach ($notas as $n) {
+                $vale = in_array($n->status, self::STATUS_NOTA_VALE, true);
+                $atual = $docs[$n->venda_id] ?? null;
+                if ($vale) {
+                    $texto = ($rotulos[$n->tipo] ?? strtoupper($n->tipo)) . ($n->numero ? ' ' . $n->numero : '');
+                    // Mais de uma nota que vale (raro): mostra todas
+                    $docs[$n->venda_id] = $atual && $atual['situacao'] !== 'problema'
+                        ? ['situacao' => $atual['situacao'], 'texto' => $atual['texto'] . ' + ' . $texto]
+                        : ['situacao' => $n->tipo, 'texto' => $texto];
+                } elseif (! $atual) {
+                    $docs[$n->venda_id] = ['situacao' => 'problema', 'texto' => 'Recusada/pendente'];
+                }
+            }
+        }
+
+        return $docs;
+    }
+
     /** Chave de ORIGENS desta venda (mesma regra do scopeDaOrigem). */
     public function origemChave(): string
     {

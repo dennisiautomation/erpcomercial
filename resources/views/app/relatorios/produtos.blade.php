@@ -72,7 +72,7 @@
         </div>
         <div class="meta text-end">
             Período: <strong>{{ $dataInicio->format('d/m/Y') }} a {{ $dataFim->format('d/m/Y') }}</strong><br>
-            Origem: {{ $origemLabel }} · Vendedor: {{ $vendedorNome }} · Forma: {{ $formaFiltro ? $formas[$formaFiltro] : 'Todas' }}<br>
+            Origem: {{ $origemLabel }} · Vendedor: {{ $vendedorNome }} · Forma: {{ $formaFiltro ? $formas[$formaFiltro] : 'Todas' }} · Documento: {{ ($fiscalFiltro ?? null) ? \App\Models\Venda::FILTROS_FISCAIS[$fiscalFiltro] : 'Todos' }}<br>
             Gerado em {{ now()->format('d/m/Y H:i') }} por {{ auth()->user()->name }}
         </div>
     </div>
@@ -81,7 +81,7 @@
 <div class="d-flex justify-content-between align-items-center mb-4 d-print-none flex-wrap gap-2">
     <div>
         <h4 class="mb-1"><i class="bi bi-box-seam me-2"></i>Produtos vendidos</h4>
-        <p class="text-muted mb-0 small">{{ $lojaNome }} · Saiu de: {{ $saidaNome }} · Período: {{ $dataInicio->format('d/m/Y') }} a {{ $dataFim->format('d/m/Y') }}</p>
+        <p class="text-muted mb-0 small">{{ $lojaNome }} · Saiu de: {{ $saidaNome }} · Período: {{ $dataInicio->format('d/m/Y') }} a {{ $dataFim->format('d/m/Y') }}@if($fiscalFiltro ?? null) · Documento: <strong>{{ \App\Models\Venda::FILTROS_FISCAIS[$fiscalFiltro] }}</strong>@endif</p>
     </div>
     <div class="d-flex gap-2">
         <a href="{{ $url(['planilha' => 1]) }}" class="btn btn-outline-success btn-sm" data-no-spinner>
@@ -121,6 +121,16 @@
                     <option value="">Todas</option>
                     @foreach($formas as $chave => $rotulo)
                         <option value="{{ $chave }}" @selected($formaFiltro === $chave)>{{ $rotulo }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label for="campo-fiscal" class="form-label small fw-semibold">Documento fiscal</label>
+                {{-- 10/12/2026: mesma regra do Relatório de Vendas (Venda::scopeDoFiscal) --}}
+                <select id="campo-fiscal" name="fiscal" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    @foreach(\App\Models\Venda::FILTROS_FISCAIS as $valor => $rotulo)
+                        <option value="{{ $valor }}" @selected(($fiscalFiltro ?? null) === $valor)>{{ $rotulo }}</option>
                     @endforeach
                 </select>
             </div>
@@ -358,7 +368,7 @@
                 <tr>
                     <th>Data</th><th>Venda</th><th>Loja da venda</th><th>Saiu de</th>
                     <th>Produto</th><th class="text-end">Qtd</th><th class="text-end">Preço</th>
-                    <th class="text-end">Total</th><th>Forma</th><th>Vendedor</th><th>Cliente</th>
+                    <th class="text-end">Total</th><th>Forma</th><th>Nota</th><th>Vendedor</th><th>Cliente</th>
                 </tr>
             </thead>
             <tbody>
@@ -370,14 +380,15 @@
                     <td class="small">{{ $l->loja_saida }}</td>
                     <td>{{ $l->produto }} @if($l->codigo)<span class="text-muted small">({{ $l->codigo }})</span>@endif</td>
                     <td class="text-end">{{ $qtd($l->quantidade) }}</td>
-                    <td class="text-end text-muted">{{ $brl($l->preco_unitario) }}</td>
-                    <td class="text-end fw-semibold">{{ $brl($l->total) }}</td>
+                    <td class="text-end text-muted text-nowrap">{{ $brl($l->preco_unitario) }}</td>
+                    <td class="text-end fw-semibold text-nowrap">{{ $brl($l->total) }}</td>
                     <td class="small">{{ $l->formas_texto }}</td>
+                    <td class="small text-nowrap">@if($l->nota_problema)<span class="badge bg-warning text-dark">{{ $l->nota }}</span>@elseif($l->nota === 'Recibo')<span class="text-muted">Recibo</span>@else{{ $l->nota }}@endif</td>
                     <td class="small">{{ $l->vendedor }}</td>
                     <td class="small text-muted">{{ $l->cliente }}</td>
                 </tr>
                 @empty
-                <tr><td colspan="11" class="text-center text-muted py-5">Nenhum item vendido com esses filtros.</td></tr>
+                <tr><td colspan="12" class="text-center text-muted py-5">Nenhum item vendido com esses filtros.</td></tr>
                 @endforelse
             </tbody>
         </table>

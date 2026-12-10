@@ -95,7 +95,7 @@
         </div>
         <div class="meta text-end">
             Período: <strong>{{ $dataInicio->format('d/m/Y') }} a {{ $dataFim->format('d/m/Y') }}</strong><br>
-            Origem: {{ $origemLabel }} · Forma: {{ ($formaFiltroVendas ?? null) ? ($formasFiltroVendas[$formaFiltroVendas] ?? $formaFiltroVendas) : 'Todas' }} · Vendedor: {{ $vendedorNome }} · Cliente: {{ $clienteFiltro->nome_razao_social ?? 'Todos' }}<br>
+            Origem: {{ $origemLabel }} · Forma: {{ ($formaFiltroVendas ?? null) ? ($formasFiltroVendas[$formaFiltroVendas] ?? $formaFiltroVendas) : 'Todas' }} · Documento: {{ ($fiscalFiltro ?? null) ? \App\Models\Venda::FILTROS_FISCAIS[$fiscalFiltro] : 'Todos' }} · Vendedor: {{ $vendedorNome }} · Cliente: {{ $clienteFiltro->nome_razao_social ?? 'Todos' }}<br>
             Gerado em {{ now()->format('d/m/Y H:i') }} por {{ auth()->user()->name }}
         </div>
     </div>
@@ -104,7 +104,7 @@
 <div class="d-flex justify-content-between align-items-center mb-4 d-print-none">
     <div>
         <h4 class="mb-1"><i class="bi bi-bar-chart-line me-2"></i>Relatório de Vendas</h4>
-        <p class="text-muted mb-0 small">{{ $lojaNome }} · Período: {{ $dataInicio->format('d/m/Y') }} a {{ $dataFim->format('d/m/Y') }}</p>
+        <p class="text-muted mb-0 small">{{ $lojaNome }} · Período: {{ $dataInicio->format('d/m/Y') }} a {{ $dataFim->format('d/m/Y') }}@if($fiscalFiltro ?? null) · Documento: <strong>{{ \App\Models\Venda::FILTROS_FISCAIS[$fiscalFiltro] }}</strong>@endif</p>
     </div>
     <button class="btn btn-outline-secondary btn-sm" onclick="window.print()">
         <i class="bi bi-printer me-1"></i> Imprimir
@@ -139,6 +139,16 @@
                     <option value="">Todas</option>
                     @foreach($formasFiltroVendas ?? [] as $valor => $rotulo)
                         <option value="{{ $valor }}" @selected(($formaFiltroVendas ?? null) === $valor)>{{ $rotulo }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label for="campo-fiscal" class="form-label small fw-semibold">Documento fiscal</label>
+                {{-- 10/12/2026: nota que vale = autorizada; cancelada/recusada conta como sem nota (Venda::scopeDoFiscal) --}}
+                <select id="campo-fiscal" name="fiscal" class="form-select form-select-sm">
+                    <option value="">Todos</option>
+                    @foreach(\App\Models\Venda::FILTROS_FISCAIS as $valor => $rotulo)
+                        <option value="{{ $valor }}" @selected(($fiscalFiltro ?? null) === $valor)>{{ $rotulo }}</option>
                     @endforeach
                 </select>
             </div>
@@ -336,6 +346,38 @@
     </div>
 </div>
 
+{{-- Por documento fiscal (10/12/2026): as linhas não se repetem, a soma fecha com o faturamento --}}
+<div class="card shadow-sm mb-4" id="quadro-documento-fiscal">
+    <div class="card-header bg-white">
+        <h6 class="mb-0 fw-semibold"><i class="bi bi-receipt-cutoff me-1"></i>Por documento fiscal</h6>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Documento</th>
+                    <th class="text-end">Vendas</th>
+                    <th class="text-end">Faturamento</th>
+                    <th class="text-end">%</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($porDocumento as $d)
+                <tr data-doc="{{ $d['chave'] }}">
+                    <td>{{ $d['label'] }}</td>
+                    <td class="text-end text-muted">{{ $d['vendas'] }}</td>
+                    <td class="text-end fw-semibold">{{ $brl($d['valor']) }}</td>
+                    <td class="text-end text-muted">{{ $faturamento > 0 ? number_format($d['valor'] / $faturamento * 100, 1, ',', '.') : '0,0' }}%</td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer bg-white small text-muted py-1">
+        Conta como nota só a autorizada. Venda com nota cancelada entra em "Sem nota"; nota recusada pela Sefaz aparece à parte.
+    </div>
+</div>
+
 {{-- Por loja (só quando o relatório é de todas) --}}
 @if($porLoja->isNotEmpty())
 <div class="card shadow-sm mb-4">
@@ -470,6 +512,7 @@
                     <th>Cliente</th>
                     <th>Vendedor</th>
                     <th>Forma Pgto</th>
+                    <th>Nota</th>
                     <th class="text-end">Peças</th>
                     <th class="text-end">Total</th>
                 </tr>
@@ -489,12 +532,18 @@
                             {{ count($venda->pagamento_detalhes ?? []) === 1 && ! empty($venda->pagamento_detalhes[0]['forma_nome']) ? $venda->pagamento_detalhes[0]['forma_nome'] : (\App\Models\MovimentacaoCaixa::FORMAS_LABELS[$venda->forma_pagamento] ?? ucfirst(str_replace('_', ' ', $venda->forma_pagamento ?? '-'))) }}
                         </span>
                     </td>
+                    <td class="text-nowrap">
+                        @php $doc = $docsFiscais[$venda->id] ?? null; @endphp
+                        @if(! $doc)<span class="text-muted small">Recibo</span>
+                        @elseif($doc['situacao'] === 'problema')<span class="badge bg-warning text-dark">{{ $doc['texto'] }}</span>
+                        @else<small>{{ $doc['texto'] }}</small>@endif
+                    </td>
                     <td class="text-end text-muted">{{ $qtd($venda->itens->whereNull('servico_id')->sum('quantidade')) }}</td>
                     <td class="text-end fw-bold text-nowrap">{{ $brl($venda->total) }}</td>
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="{{ $mostraLoja ? 8 : 7 }}" class="text-center text-muted py-5">
+                    <td colspan="{{ $mostraLoja ? 9 : 8 }}" class="text-center text-muted py-5">
                         <i class="bi bi-inbox fs-1 d-block mb-2 opacity-50"></i>
                         Nenhuma venda no período selecionado.
                     </td>
@@ -504,7 +553,7 @@
             @if($vendas->count() > 0)
             <tfoot class="table-light">
                 <tr>
-                    <td colspan="{{ $mostraLoja ? 6 : 5 }}" class="text-end fw-semibold">Total do Período ({{ $totalVendas }} vendas):</td>
+                    <td colspan="{{ $mostraLoja ? 7 : 6 }}" class="text-end fw-semibold">Total do Período ({{ $totalVendas }} vendas):</td>
                     <td class="text-end fw-bold">{{ $qtd($pecas) }}</td>
                     <td class="text-end fw-bold text-success text-nowrap">{{ $brl($faturamento) }}</td>
                 </tr>

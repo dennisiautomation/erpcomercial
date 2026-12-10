@@ -94,6 +94,9 @@ class RelatorioController extends Controller
         $formasFiltroVendas = app(\App\Services\FormaPagamentoService::class)->opcoesFiltro((int) $empresaId);
         $formaFiltroVendas = array_key_exists((string) $request->forma, $formasFiltroVendas) ? (string) $request->forma : null;
         $query->comForma($formaFiltroVendas);
+        // Documento fiscal (10/12/2026): com nota / NFC-e / NF-e / NFS-e / sem nota / recusada — Venda::scopeDoFiscal
+        $fiscalFiltro = array_key_exists((string) $request->fiscal, Venda::FILTROS_FISCAIS) ? (string) $request->fiscal : null;
+        $query->doFiscal($fiscalFiltro);
 
         if ($vendedorId) {
             $query->where('vendedor_id', $vendedorId);
@@ -172,6 +175,21 @@ class RelatorioController extends Controller
             })->sortByDesc('faturamento')->values();
         };
         $porVendedor = $agrupar('vendedor_id', fn ($v) => $v->vendedor->name ?? 'Sem vendedor');
+
+        // Por documento fiscal (10/12/2026): mesma regra do filtro (Venda::documentosFiscais).
+        // As linhas não se repetem: a soma delas é o total de vendas e o faturamento do período.
+        $docsFiscais = Venda::documentosFiscais($vendas->pluck('id'));
+        $rotulosDoc = ['nfce' => 'NFC-e', 'nfe' => 'NF-e', 'nfse' => 'NFS-e', 'sem_nota' => 'Sem nota (recibo)', 'problema' => 'Nota recusada ou pendente'];
+        $porDocumento = collect($rotulosDoc)->map(fn ($label, $chave) => ['chave' => $chave, 'label' => $label, 'vendas' => 0, 'valor' => 0.0])->all();
+        foreach ($vendas as $v) {
+            $sit = $docsFiscais[$v->id]['situacao'] ?? 'sem_nota';
+            $porDocumento[$sit]['vendas']++;
+            $porDocumento[$sit]['valor'] += (float) $v->total;
+        }
+        // NFS-e e recusada só aparecem quando têm venda; as outras sempre
+        $porDocumento = collect($porDocumento)
+            ->filter(fn ($l) => $l['vendas'] > 0 || in_array($l['chave'], ['nfce', 'nfe', 'sem_nota'], true))
+            ->values();
         $porLoja = $lojasSelecionadas->count() > 1
             ? $agrupar('unidade_id', fn ($v) => $v->unidade->nome ?? '-')
             : collect();
@@ -233,6 +251,7 @@ class RelatorioController extends Controller
             'pecas', 'servicosQtd', 'pecasPorVenda', 'precoMedioPeca',
             'subtotalBruto', 'descontos', 'acrescimos',
             'porForma', 'totalPorForma', 'porVendedor', 'porLoja', 'formasFiltroVendas', 'formaFiltroVendas',
+            'fiscalFiltro', 'porDocumento', 'docsFiscais',
             'topProdutos', 'topClientes', 'dataInicio', 'dataFim',
             'lojas', 'lojaFiltro', 'lojasSelecionadas', 'vendedores', 'vendedorId', 'clienteFiltro',
             'devolucoesQtd', 'devolucoesValor', 'devolucoesPecas', 'faturamentoLiquido',
@@ -308,6 +327,9 @@ class RelatorioController extends Controller
             ->whereIn('unidade_id', $lojasSelecionadas)
             ->whereBetween('created_at', [$dataInicio, $dataFim->copy()->endOfDay()]);
         $query->daOrigem($request->origem);
+        // Documento fiscal (10/12/2026): mesma regra do Relatório de Vendas (Venda::scopeDoFiscal)
+        $fiscalFiltro = array_key_exists((string) $request->fiscal, Venda::FILTROS_FISCAIS) ? (string) $request->fiscal : null;
+        $query->doFiscal($fiscalFiltro);
         if ($vendedorId) {
             $query->where('vendedor_id', $vendedorId);
         }
@@ -315,6 +337,7 @@ class RelatorioController extends Controller
             $query->where('cliente_id', $clienteFiltro->id);
         }
         $vendas = $query->orderBy('created_at')->get()->keyBy('id');
+        $docsFiscais = Venda::documentosFiscais($vendas->keys());
 
         $itensTodos = VendaItem::query()
             ->whereIn('venda_id', $vendas->keys())
@@ -401,6 +424,8 @@ class RelatorioController extends Controller
                 'formas_texto' => implode(' + ', array_map(fn ($f) => $rotulosFormas[$f] ?? ($nomesGravados[$f] ?? ucfirst(str_replace('_', ' ', $f))), array_keys($fracoes))),
                 'vendedor' => $v->vendedor->name ?? '-',
                 'cliente' => $v->cliente->nome_razao_social ?? '',
+                'nota' => $docsFiscais[$v->id]['texto'] ?? 'Recibo',
+                'nota_problema' => ($docsFiscais[$v->id]['situacao'] ?? null) === 'problema',
             ]);
         }
 
@@ -446,12 +471,12 @@ class RelatorioController extends Controller
 
         // Planilha (.xlsx) com tudo, item a item
         if ($request->boolean('planilha')) {
-            $cab = ['Data', 'Venda', 'Origem', 'Loja da venda', 'Saiu de', 'Código', 'Produto', 'Categoria', 'Qtd', 'Preço unit.', 'Bruto', 'Total', 'Forma de pagamento', 'Vendedor', 'Cliente'];
+            $cab = ['Data', 'Venda', 'Origem', 'Loja da venda', 'Saiu de', 'Código', 'Produto', 'Categoria', 'Qtd', 'Preço unit.', 'Bruto', 'Total', 'Forma de pagamento', 'Nota', 'Vendedor', 'Cliente'];
             $dados = $linhas->map(fn ($l) => [
                 $l->data->format('d/m/Y H:i'), $l->venda_numero, $l->tipo === 'pedido' ? 'Pedido' : 'Venda',
                 $l->loja_venda, $l->loja_saida, $l->codigo, $l->produto, $l->categoria,
                 round($l->quantidade, 3), round($l->preco_unitario, 2), round($l->bruto, 2), round($l->total, 2),
-                $l->formas_texto, $l->vendedor, $l->cliente,
+                $l->formas_texto, $l->nota, $l->vendedor, $l->cliente,
             ])->all();
 
             return \App\Support\Planilha::download($cab, $dados,
@@ -471,7 +496,7 @@ class RelatorioController extends Controller
             'total', 'totalBruto', 'pecas', 'vendasCom', 'dataInicio', 'dataFim',
             'lojas', 'lojasSelecionadas', 'lojasSaida', 'saidaSelecionadas', 'filtraSaida',
             'vendedores', 'vendedorId', 'clienteFiltro', 'produtoFiltro', 'categorias', 'categoriaId',
-            'formas', 'formaFiltro', 'lojaNome', 'saidaNome', 'empresa'
+            'formas', 'formaFiltro', 'fiscalFiltro', 'lojaNome', 'saidaNome', 'empresa'
         ));
     }
 
