@@ -1,10 +1,11 @@
+@php $portaGersen = \App\Support\PortaGersen::marca(); /* Porta Gersen: null = sessão comum, tudo como sempre */ @endphp
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>PDV - ERP Comercial</title>
+    <title>PDV - {{ $portaGersen['nome'] ?? 'ERP Comercial' }}</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous">
@@ -837,6 +838,10 @@
 {{-- ===== TOP BAR ===== --}}
 <div class="pdv-topbar">
     <div class="topbar-brand">
+@if($portaGersen)
+        {{-- Porta Gersen: marca do Gersen para quem entrou por lá --}}
+        <img src="{{ $portaGersen['logo'] }}" alt="{{ $portaGersen['nome'] }}" style="height:36px;width:auto;display:block;margin-right:4px;">
+@endif
         <i class="bi bi-cart3"></i>
         <span>PDV</span>
     </div>
@@ -877,6 +882,12 @@
     <a href="{{ route('app.treinamento.index') }}" class="topbar-fiscal" style="background:rgba(99,102,241,.18); color:var(--text-primary); text-decoration:none;" title="Vídeos de como usar o ERP">
         <i class="bi bi-play-btn"></i> Treinamento
     </a>
+@if($portaGersen)
+    {{-- Porta Gersen: volta para a tela de sistemas do Gersen --}}
+    <a href="{{ $portaGersen['sistemas'] }}" class="topbar-fiscal" data-porta-gersen="sistemas" style="background:rgba(255,255,255,.12); color:var(--text-primary); text-decoration:none;" title="Voltar para a tela de sistemas">
+        <i class="bi bi-grid-fill"></i> Sistemas
+    </a>
+@endif
 
     @if(\App\Services\Ajuda\AjudaLiberacao::paraUsuario(auth()->user()))
         {{-- Agente de ajuda (21/11/2026): no PDV o botão fica aqui, não no canto (cobriria o Finalizar) --}}

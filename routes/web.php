@@ -1107,6 +1107,32 @@ Route::prefix('api/integracao/v1')->name('api.integracao.')
     });
 
 /* ------------------------------------------------------------------ */
+/*  Porta Gersen — login único (11/12/2026)                            */
+/* ------------------------------------------------------------------ */
+
+// O Gersen (app.gersen.com.br) é a tela de entrada: o SERVIDOR dele confere
+// e-mail+senha aqui e pede um bilhete de 60 s; o navegador chega em
+// /entrar-gersen com o bilhete e o ERP abre a sessão da própria pessoa.
+// Sem PORTA_GERSEN_SECRET no .env as três rotas respondem 404.
+// As duas de servidor: segredo no cabeçalho X-Porta-Secret, sem sessão e sem
+// CSRF — tirados NA ROTA (withoutMiddleware) e middleware POR CLASSE, porque
+// bootstrap/app.php só chega em produção com rebuild da imagem (armadilhas 46 e 50).
+// Ver docs.md "Porta Gersen (login único)".
+Route::prefix('api/porta-gersen')->name('api.porta-gersen.')
+    ->withoutMiddleware([
+        \Illuminate\Session\Middleware\StartSession::class,
+        \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+        \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+    ])
+    ->middleware([\App\Http\Middleware\ForceJsonForIntegracaoApi::class, \App\Http\Middleware\PortaGersenSecret::class])
+    ->group(function () {
+        Route::post('/verificar', [\App\Http\Controllers\PortaGersenController::class, 'verificar'])->name('verificar');
+        Route::post('/bilhete', [\App\Http\Controllers\PortaGersenController::class, 'bilhete'])->name('bilhete');
+    });
+Route::get('/entrar-gersen', [\App\Http\Controllers\PortaGersenController::class, 'entrar'])
+    ->middleware('throttle:60,1,porta-gersen')->name('porta-gersen.entrar');
+
+/* ------------------------------------------------------------------ */
 /*  App de vendas na maquininha Stone — POS v1 (28/10/2026)           */
 /* ------------------------------------------------------------------ */
 

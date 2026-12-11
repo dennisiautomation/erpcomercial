@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PortaGersen;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -72,6 +73,8 @@ class AuthController extends Controller
         }
 
         $request->session()->regenerate();
+        // Login pela tela do ERP nunca herda a marca Gersen de uma sessão anterior do navegador.
+        $request->session()->forget(PortaGersen::SESSAO);
 
         return $this->redirectAfterLogin(Auth::user());
     }
@@ -81,10 +84,18 @@ class AuthController extends Controller
      */
     public function logout(Request $request): RedirectResponse
     {
+        // Porta Gersen (11/12/2026): quem entrou pelo Gersen volta para lá ao sair.
+        // Lido ANTES de encerrar a sessão; sessão comum devolve null e nada muda.
+        $sairNoGersen = PortaGersen::marca()['sair'] ?? null;
+
         Auth::logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
+        if ($sairNoGersen) {
+            return redirect()->away($sairNoGersen);
+        }
 
         return redirect()->route('login')
             ->with('success', 'Sessao encerrada com sucesso.');
@@ -92,8 +103,11 @@ class AuthController extends Controller
 
     /**
      * Redirecionar apos login conforme perfil.
+     *
+     * Público desde 11/12/2026: a Porta Gersen (PortaGersenController::entrar) manda
+     * a pessoa para o MESMO lugar do login normal, sem repetir a regra.
      */
-    private function redirectAfterLogin($user): RedirectResponse
+    public function redirectAfterLogin($user): RedirectResponse
     {
         if ($user->is_admin) {
             return redirect()->route('admin.dashboard');

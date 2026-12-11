@@ -1,10 +1,11 @@
+@php $portaGersen = \App\Support\PortaGersen::marca(); /* Porta Gersen: null = sessão comum, tudo como sempre */ @endphp
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'ERP Comercial')</title>
+    <title>@yield('title', $portaGersen['nome'] ?? 'ERP Comercial')</title>
 
     <!-- Bootstrap 5.3 CSS -->
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -626,6 +627,11 @@
                     <span class="sidebar-brand-icon"><i class="bi bi-grid-3x3-gap-fill"></i></span>
                     <span>ERP Admin</span>
                 </a>
+            @elseif($portaGersen)
+                {{-- Porta Gersen: quem entrou pelo Gersen vê a marca dele --}}
+                <a href="{{ route('app.dashboard') }}" title="{{ $portaGersen['nome'] }}">
+                    <img src="{{ $portaGersen['logo'] }}" alt="{{ $portaGersen['nome'] }}" style="height:42px;width:auto;display:block;">
+                </a>
             @else
                 <a href="{{ route('app.dashboard') }}">
                     <span class="sidebar-brand-icon"><i class="bi bi-grid-3x3-gap-fill"></i></span>
@@ -633,6 +639,18 @@
                 </a>
             @endif
         </div>
+@if($portaGersen)
+        {{-- Porta Gersen: volta para a tela de sistemas do Gersen (no celular, abre junto com o menu) --}}
+        <div style="padding:0.5rem 0.5rem 0;flex-shrink:0;">
+            <a class="nav-link" href="{{ $portaGersen['sistemas'] }}" data-porta-gersen="sistemas"
+               style="color:#fff;background:rgba(255,255,255,0.08);border-color:rgba(255,255,255,0.14);font-weight:600;"
+               title="Voltar para a tela de sistemas">
+                <i class="bi bi-grid-fill nav-icon" style="opacity:1;"></i>
+                <span class="nav-text">Sistemas</span>
+                <i class="bi bi-box-arrow-up-right" style="font-size:0.75rem;opacity:0.7;"></i>
+            </a>
+        </div>
+@endif
 
         {{-- Navigation --}}
         <div class="sidebar-nav">
