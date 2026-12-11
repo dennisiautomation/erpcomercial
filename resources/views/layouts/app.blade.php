@@ -1,11 +1,11 @@
-@php $portaGersen = \App\Support\PortaGersen::marca(); /* Porta Gersen: null = sessão comum, tudo como sempre */ @endphp
+@php $portaGersen = \App\Support\PortaGersen::marca(); /* Porta Gersen: null = sessão comum. A marca do ERP NÃO muda (Dennis, 11/12); a sessão Gersen só ganha o botão Sistemas */ @endphp
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', $portaGersen['nome'] ?? 'ERP Comercial')</title>
+    <title>@yield('title', 'ERP Comercial')</title>
 
     <!-- Bootstrap 5.3 CSS -->
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -626,11 +626,6 @@
                 <a href="{{ route('admin.dashboard') }}">
                     <span class="sidebar-brand-icon"><i class="bi bi-grid-3x3-gap-fill"></i></span>
                     <span>ERP Admin</span>
-                </a>
-            @elseif($portaGersen)
-                {{-- Porta Gersen: quem entrou pelo Gersen vê a marca dele --}}
-                <a href="{{ route('app.dashboard') }}" title="{{ $portaGersen['nome'] }}">
-                    <img src="{{ $portaGersen['logo'] }}" alt="{{ $portaGersen['nome'] }}" style="height:42px;width:auto;display:block;">
                 </a>
             @else
                 <a href="{{ route('app.dashboard') }}">

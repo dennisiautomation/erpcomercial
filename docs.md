@@ -12762,3 +12762,18 @@ app.ia365 de teste, numa rede sem saída para a internet.
 - **Desligar:** `prod/erp-desligar.sh` (tira as 2 linhas, rotas voltam a 404). **Voltar o código:** `prod/erp-voltar.sh`.
 - **Não testado em produção:** uma entrada completa com login real (verificar com senha certa → bilhete → sessão com a marca) — ninguém tem a senha
   de um usuário real; o mesmo código fez esse caminho na homologação, por https.
+
+### Sem troca de logo (11/12/2026 01:46 BRT, pedido do Dennis: "no ERP não precisa trocar o logo, não ficou muito bonito, mantém o que tinha")
+
+- **O que mudou:** quem entra pelo Gersen vê o ERP **com a marca do ERP**, igual a quem entra direto (menu "ERP Comercial", PDV, escolha de loja,
+  títulos das abas). O que a sessão Gersen ainda tem de diferente: o botão **Sistemas** (menu, PDV, escolha de loja) e o **Sair** voltando para o
+  Gersen. Tudo o que esta seção diz acima sobre "trocar a marca / logo do Gersen" no ERP **não vale mais**.
+- **Código:** `PortaGersen::marca()` devolve só `sistemas` e `sair` (saíram `nome` e `logo`); as 3 telas ficaram iguais à `main` mais o botão
+  Sistemas (0 linha da `main` retirada); `public/img/gersen*.png` saíram do repositório.
+- **Testes:** `PortaGersenTest` 27 ✅ / 0 ❌ (os 4 testes de marca agora provam que a marca do ERP fica e o botão Sistemas aparece só na sessão Gersen).
+- **Em produção 01:46 BRT** (`/home/ubuntu/login-unico-homolog/prod/erp-3-sem-logo.sh`): conferiu que os 4 arquivos no ar eram os de 01:33, guardou
+  cópia em `prod/erp-antes-sem-logo/`, copiou 4 arquivos, `view:cache`, `php -l` nas telas compiladas, USR2, apagou as 2 imagens e a pasta
+  `public/img` (não existia antes de 01:33). Fumaça antes × depois igual (login com o mesmo HTML, porta 401 sem segredo); nenhuma tela compilada
+  cita mais o logo, 3 têm o botão Sistemas; 0 erro no `laravel.log`. Volta atrás: `prod/erp-3-voltar.sh`.
+- **Não visto em produção:** a tela de uma sessão Gersen de verdade (falta um login real); o que prova é o teste automático com os mesmos arquivos.
+- O app.ia365 **continua** trocando a marca na sessão Gersen (o pedido foi só do ERP).

@@ -1,10 +1,10 @@
-@php $portaGersen = \App\Support\PortaGersen::marca(); /* Porta Gersen: null = sessão comum, tudo como sempre */ @endphp
+@php $portaGersen = \App\Support\PortaGersen::marca(); /* Porta Gersen: null = sessão comum. A marca do ERP NÃO muda (Dennis, 11/12); a sessão Gersen só ganha o botão Sistemas */ @endphp
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Selecionar Unidade - {{ $portaGersen['nome'] ?? 'ERP Comercial' }}</title>
+    <title>Selecionar Unidade - ERP Comercial</title>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous">
@@ -345,14 +345,9 @@
     <div class="page-wrapper">
         {{-- Header --}}
         <div class="page-header">
-@if($portaGersen)
-            {{-- Porta Gersen: marca do Gersen para quem entrou por lá --}}
-            <img src="{{ $portaGersen['logo'] }}" alt="{{ $portaGersen['nome'] }}" style="height:84px;width:auto;display:block;margin:0 auto 1rem;">
-@else
             <div class="header-icon">
                 <i class="bi bi-building"></i>
             </div>
-@endif
             <h1>Selecionar Unidade</h1>
             <p>
                 Ola, <span class="user-name">{{ auth()->user()->name }}</span>!

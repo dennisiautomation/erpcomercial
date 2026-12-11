@@ -46,9 +46,11 @@ final class PortaGersen
 
     /**
      * A ÚNICA pergunta "esta sessão é do Gersen?" — as telas e o logout leem daqui.
-     * Devolve null (tudo como sempre) ou os dados da marca.
+     * Devolve null (tudo como sempre) ou os endereços do Gersen. O logo e o nome do ERP NÃO mudam
+     * (Dennis, 11/12/2026: "no ERP não precisa trocar o logo"): a sessão Gersen só ganha o botão
+     * Sistemas e o Sair de volta para o Gersen.
      *
-     * @return array{nome:string,logo:string,sistemas:string,sair:string}|null
+     * @return array{sistemas:string,sair:string}|null
      */
     public static function marca(): ?array
     {
@@ -59,9 +61,6 @@ final class PortaGersen
         }
 
         return [
-            'nome' => 'Gersen',
-            // Arte clara (letras claras + seta verde): menu, PDV e escolha de loja têm fundo escuro.
-            'logo' => asset('img/gersen-dark.png'),
             'sistemas' => $url . '/sistemas',
             'sair' => $url . '/api/porta/sair',
         ];

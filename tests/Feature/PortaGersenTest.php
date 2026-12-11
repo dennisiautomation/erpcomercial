@@ -411,7 +411,7 @@ class PortaGersenTest extends TestCase
     /*  Marca nas telas e saída                                            */
     /* ------------------------------------------------------------------ */
 
-    public function test_layout_mostra_a_marca_gersen_so_na_sessao_que_entrou_pela_porta(): void
+    public function test_layout_mantem_a_marca_do_erp_e_mostra_sistemas_so_na_sessao_que_entrou_pela_porta(): void
     {
         // sessão comum: tudo como sempre
         $html = $this->actingAsUser($this->user, $this->unidade)->get(route('app.dashboard'))->assertOk()->getContent();
@@ -422,13 +422,14 @@ class PortaGersenTest extends TestCase
         // sessão que entrou pelo Gersen
         $html = $this->actingAsUser($this->user, $this->unidade)->withSession(['porta_gersen' => true])
             ->get(route('app.dashboard'))->assertOk()->getContent();
-        $this->assertStringContainsString('img/gersen-dark.png', $html);
-        $this->assertStringContainsString('alt="Gersen"', $html);
+        // a marca do ERP continua (Dennis, 11/12: "no ERP não precisa trocar o logo"); só entra o botão Sistemas
+        $this->assertStringContainsString('<span>ERP Comercial</span>', $html);
+        $this->assertStringNotContainsString('gersen-dark.png', $html);
+        $this->assertStringNotContainsString('alt="Gersen"', $html);
         $this->assertStringContainsString('href="' . self::GERSEN . '/sistemas" data-porta-gersen="sistemas"', $html);
-        $this->assertStringNotContainsString('<span>ERP Comercial</span>', $html);
     }
 
-    public function test_marca_gersen_nao_aparece_sem_o_endereco_configurado(): void
+    public function test_botao_sistemas_nao_aparece_sem_o_endereco_configurado(): void
     {
         config(['porta_gersen.url' => '']);
 
@@ -436,25 +437,27 @@ class PortaGersenTest extends TestCase
             ->get(route('app.dashboard'))->assertOk()->getContent();
 
         $this->assertStringContainsString('<span>ERP Comercial</span>', $html);
-        $this->assertStringNotContainsString('gersen-dark.png', $html);
+        $this->assertStringNotContainsString('data-porta-gersen', $html);
     }
 
-    public function test_escolha_de_loja_mostra_a_marca_gersen_so_com_a_marca_na_sessao(): void
+    public function test_escolha_de_loja_mantem_a_marca_do_erp_e_mostra_sistemas_so_na_sessao_gersen(): void
     {
         $this->user->unidades()->attach($this->segundaLoja()->id);
 
         $html = $this->actingAs($this->user)->get(route('selecionar-unidade'))->assertOk()->getContent();
         $this->assertStringContainsString('<title>Selecionar Unidade - ERP Comercial</title>', $html);
-        $this->assertStringNotContainsString('gersen-dark.png', $html);
+        $this->assertStringContainsString('class="header-icon"', $html);
+        $this->assertStringNotContainsString('data-porta-gersen', $html);
 
         $html = $this->actingAs($this->user)->withSession(['porta_gersen' => true])
             ->get(route('selecionar-unidade'))->assertOk()->getContent();
-        $this->assertStringContainsString('<title>Selecionar Unidade - Gersen</title>', $html);
-        $this->assertStringContainsString('img/gersen-dark.png', $html);
+        $this->assertStringContainsString('<title>Selecionar Unidade - ERP Comercial</title>', $html);
+        $this->assertStringContainsString('class="header-icon"', $html);
+        $this->assertStringNotContainsString('gersen-dark.png', $html);
         $this->assertStringContainsString(self::GERSEN . '/sistemas', $html);
     }
 
-    public function test_pdv_mostra_a_marca_gersen_so_com_a_marca_na_sessao(): void
+    public function test_pdv_mantem_a_marca_do_erp_e_mostra_sistemas_so_na_sessao_gersen(): void
     {
         $caixaUser = $this->createUser($this->empresa, $this->unidade, 'caixa');
         $caixa = $this->openCaixa($this->empresa, $this->unidade, $caixaUser);
@@ -462,12 +465,12 @@ class PortaGersenTest extends TestCase
         $html = $this->actingAsUser($caixaUser, $this->unidade)->withSession(['caixa_id' => $caixa->id])
             ->get(route('app.pdv.index'))->assertOk()->getContent();
         $this->assertStringContainsString('<title>PDV - ERP Comercial</title>', $html);
-        $this->assertStringNotContainsString('gersen-dark.png', $html);
+        $this->assertStringNotContainsString('data-porta-gersen', $html);
 
         $html = $this->actingAsUser($caixaUser, $this->unidade)->withSession(['caixa_id' => $caixa->id, 'porta_gersen' => true])
             ->get(route('app.pdv.index'))->assertOk()->getContent();
-        $this->assertStringContainsString('<title>PDV - Gersen</title>', $html);
-        $this->assertStringContainsString('img/gersen-dark.png', $html);
+        $this->assertStringContainsString('<title>PDV - ERP Comercial</title>', $html);
+        $this->assertStringNotContainsString('gersen-dark.png', $html);
         $this->assertStringContainsString(self::GERSEN . '/sistemas', $html);
     }
 
