@@ -1410,6 +1410,8 @@
     <!-- ERP Core Intelligence -->
     {{-- cache-busting pela data do arquivo: navegador pega o JS novo a cada deploy --}}
     <script src="{{ asset('js/erp-core.js') }}?v={{ @filemtime(public_path('js/erp-core.js')) ?: '1' }}"></script>
+    {{-- Reduz as fotos no navegador antes de enviar (11/12/2026, 413 da STILO no iPhone) --}}
+    <script src="{{ asset('js/foto-reduzir.js') }}?v={{ @filemtime(public_path('js/foto-reduzir.js')) ?: '1' }}"></script>
     <script>
         /**
          * Toggle sidebar visibility (mobile)

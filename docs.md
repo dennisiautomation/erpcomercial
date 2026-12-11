@@ -12785,3 +12785,22 @@ app.ia365 de teste, numa rede sem saída para a internet.
 - Com isso o cuidado (3) de "Em produção" deixa de valer: deploy feito da `main` já leva a porta. Os cuidados (1) e (2) continuam — as duas
   chaves `PORTA_GERSEN_*` seguem só no `.env` de dentro do contêiner.
 - Nenhum segredo foi para o GitHub: o `.env.example` leva as duas chaves vazias.
+
+---
+
+## Fotos reduzidas no navegador antes do envio — 11/12/2026 (STILO VINTE, iPhone) — EM PRODUÇÃO 11/12 14:35 BRT
+
+**Sintoma:** a dona da STILO VINTE (empresa 3) via a página crua "413 Request Entity Too Large — nginx/1.24.0 (Ubuntu)" ao salvar produto pelo iPhone. Foi relatado como "403", mas é **413**. Ele vem do **nginx do host** (`client_max_body_size 50M` em `/etc/nginx/sites-available/erp.ia365.com.br`), por isso o envio não aparece no log do container nem no `laravel.log`. Estava em `/var/log/nginx/error.log` do host: "client intended to send too large body". Foram 5 envios entre 10/12 23:00 e 11/12 13:33 BRT, com 89 a 224 MB cada, no `POST /app/produtos/5592` (Bolsa Premium, que continua sem foto) e no `POST /app/produtos` (cadastro novo).
+
+**Causa:** o iPhone manda a foto no tamanho original (10 a 25 MB). O campo "Mais fotos" (`fotos_extras[]`, `_loja-online.blade.php`) aceita várias de uma vez, e somadas passam de 50 MB. Aumentar o limite NÃO resolve: o PHP aceita `post_max_size` 48M e `upload_max_filesize` 40M, e a validação limita cada foto a `max:10240` (10 MB).
+
+**Correção (só views/JS, sem migration):**
+- Novo `public/js/foto-reduzir.js`, incluído no `layouts/app.blade.php` logo depois do `erp-core.js`. Vale para qualquer `<input type="file">` do `/app`. Ao escolher, cada imagem é redesenhada em canvas com no máximo 2000 px no lado maior: JPEG 85% (HEIC vira JPEG); PNG continua PNG (transparência), e se passar de 4 MB tenta WebP. A foto nova é trocada no próprio input via `DataTransfer`. Arquivo que não é imagem, ou já leve (≤ 1,5 MB e ≤ 2000 px), passa intacto. Para desligar num campo: `data-foto-reduzir="nao"`.
+- O envio espera a redução terminar: o listener de `submit` fica no `window` em captura, ANTES da trava de envio único do `erp-core.js` (no `document`), e reenvia com `requestSubmit(submitter)`. Se o total do formulário passar de 45 MB, aparece o aviso `ERP.toast` em vez da página do nginx.
+- ⚠️ Formulário enviado por `form.submit()` (caminho do `data-confirm` no erp-core) não passa pelo evento `submit`, então ali a espera não vale. A redução costuma terminar antes de a pessoa confirmar.
+
+**Testado:** Chromium e Safari do Mac (WebKit, mesmo motor do iPhone; Safari não gera WebP, PNG pesado fica PNG). Detalhe do Chromium: página local no Chromium. 3 JPEGs de 6000×4000 (22 MB cada, 64,7 MB no total) viraram 2,9 MB; um clique em Salvar no meio da redução esperou e enviou as fotos reduzidas; foto pequena intacta; PNG de ruído 3000×3000 (24,8 MB) virou WebP de 2,1 MB; arquivo cru de 50 MB mostrou o aviso e não enviou. **NÃO testado:** Safari do iPhone e tela real de produto logado (não havia login de teste válido na homologação). Subiu sem teste no iPhone físico, por ordem do Dennis.
+
+**Homologação (11/12/2026 ~14:20 BRT):** os arquivos foram copiados para `erp-cafeteria-homolog/src` e para o `erp-caf-app` (tar/cp + `view:clear`). Backup do layout em `erp-cafeteria-homolog/backups/pre-foto-reduzir-20261211/app.blade.php`.
+
+**Produção (11/12/2026 ~14:35 BRT):** `docker cp` no `erp-com-app` + `view:clear`/`view:cache`; layout ganhou só as 2 linhas depois do `erp-core.js`. Backup em `/home/ubuntu/erp-backups/pre-foto-reduzir-20261211/` (layout e docs.md). ⚠️ Só está no CONTAINER: entra na `main`/GitHub antes do próximo rebuild, senão some (armadilha 52). Entrou na `main` em 11/12 (commit "fix(produtos): fotos reduzidas no navegador"). Para refazer: `public/js/foto-reduzir.js` e acrescentar a MESMA linha no `layouts/app.blade.php` de produção (o layout da produção é diferente do da homologação: não copiar o arquivo inteiro).
